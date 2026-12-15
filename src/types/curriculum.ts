@@ -1,3 +1,5 @@
+export type SubjectBook = 'arabic8' | 'english8';
+
 export type AppView = 'home' | 'lesson' | 'vocabulary' | 'grammar' | 'review' | 'blueprint';
 
 export type LessonStage =
@@ -26,6 +28,7 @@ export interface PracticePattern {
 export interface VocabItem {
   id: string;
   lessonId: number;
+  subject?: SubjectBook;
   en: string;
   fa: string;
   ipa: string;
@@ -100,6 +103,7 @@ export interface QuizQuestion {
 
 export interface LessonData {
   id: number;
+  subject?: SubjectBook;
   code: string; // e.g., "Lesson 1" or "Review 1"
   isReview?: boolean;
   titleEn: string;
@@ -131,6 +135,7 @@ export interface StudentProgress {
   streakDays: number;
   lastStudyDate: string;
   lastLessonId: number;
+  lastArabicLessonId?: number;
   lastStage: LessonStage;
   completedStages: Record<string, LessonStage[]>; // lessonId -> completed stages
   lessonQuizScores: Record<number, { bestScore: number; total: number; attempts: number }>;

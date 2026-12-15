@@ -76,28 +76,59 @@ private fun IntroRulesAndWisdomLab(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = EmeraldMintContainer.copy(alpha = 0.6f),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("✓ بایدهای پایه هشتم", style = MaterialTheme.typography.titleMedium, color = EmeraldMintTertiary)
-                        Text("• فهمیدن عمیق متن و پیام جملات", style = MaterialTheme.typography.bodyMedium, color = TextPrimaryLight)
-                        Text("• روخوانی درست و تلفظ حرکت‌دار", style = MaterialTheme.typography.bodyMedium, color = TextPrimaryLight)
-                        Text("• تشخیص الگوها و معنای شناسه افعال", style = MaterialTheme.typography.bodyMedium, color = TextPrimaryLight)
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val isCompact = maxWidth < 520.dp
+                if (isCompact) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = EmeraldMintContainer.copy(alpha = 0.6f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("✓ بایدهای پایه هشتم", style = MaterialTheme.typography.titleMedium, color = EmeraldMintTertiary)
+                                Text("• فهمیدن عمیق متن و پیام جملات", style = MaterialTheme.typography.bodyMedium, color = TextPrimaryLight)
+                                Text("• روخوانی درست و تلفظ حرکت‌دار", style = MaterialTheme.typography.bodyMedium, color = TextPrimaryLight)
+                                Text("• تشخیص الگوها و معنای شناسه افعال", style = MaterialTheme.typography.bodyMedium, color = TextPrimaryLight)
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = CoralErrorContainer.copy(alpha = 0.6f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("✗ نبایدهای پایه هشتم", style = MaterialTheme.typography.titleMedium, color = CoralError)
+                                Text("• ترجمه فارسی به عربی (خارج از اهداف کتاب)", style = MaterialTheme.typography.bodyMedium, color = TextPrimaryLight)
+                                Text("• حفظ کردن طوطی‌وار و خشک صرف افعال", style = MaterialTheme.typography.bodyMedium, color = TextPrimaryLight)
+                            }
+                        }
                     }
-                }
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = CoralErrorContainer.copy(alpha = 0.6f),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("✗ نبایدهای پایه هشتم", style = MaterialTheme.typography.titleMedium, color = CoralError)
-                        Text("• ترجمه فارسی به عربی (خارج از اهداف کتاب)", style = MaterialTheme.typography.bodyMedium, color = TextPrimaryLight)
-                        Text("• حفظ کردن طوطی‌وار و خشک صرف افعال", style = MaterialTheme.typography.bodyMedium, color = TextPrimaryLight)
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = EmeraldMintContainer.copy(alpha = 0.6f),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("✓ بایدهای پایه هشتم", style = MaterialTheme.typography.titleMedium, color = EmeraldMintTertiary)
+                                Text("• فهمیدن عمیق متن و پیام جملات", style = MaterialTheme.typography.bodyMedium, color = TextPrimaryLight)
+                                Text("• روخوانی درست و تلفظ حرکت‌دار", style = MaterialTheme.typography.bodyMedium, color = TextPrimaryLight)
+                                Text("• تشخیص الگوها و معنای شناسه افعال", style = MaterialTheme.typography.bodyMedium, color = TextPrimaryLight)
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = CoralErrorContainer.copy(alpha = 0.6f),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("✗ نبایدهای پایه هشتم", style = MaterialTheme.typography.titleMedium, color = CoralError)
+                                Text("• ترجمه فارسی به عربی (خارج از اهداف کتاب)", style = MaterialTheme.typography.bodyMedium, color = TextPrimaryLight)
+                                Text("• حفظ کردن طوطی‌وار و خشک صرف افعال", style = MaterialTheme.typography.bodyMedium, color = TextPrimaryLight)
+                            }
+                        }
                     }
                 }
             }
@@ -261,7 +292,12 @@ private fun NounSorterAndBalanceLab(
 
             Surface(shape = RoundedCornerShape(16.dp), color = ElevatedCardSurface, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text("کلمه ورودی (${(itemIndex % itemsList.size) + 1} از ${itemsList.size}):", style = MaterialTheme.typography.labelLarge, color = AmberGoldSecondary)
                         TvSecondaryButton(
                             text = "شنیدن تلفظ",
@@ -305,16 +341,16 @@ private fun NounSorterAndBalanceLab(
                             shape = RoundedCornerShape(12.dp),
                             color = if (right) EmeraldMintContainer else CoralErrorContainer
                         ) {
-                            Row(
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth().padding(12.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
                                     text = (if (right) "✅ دقیقاً! " else "❌ راهنما: ") + activeItem.hintFa,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = TextPrimaryLight,
-                                    modifier = Modifier.weight(1f)
+                                    color = TextPrimaryLight
                                 )
                                 TvActionButton(
                                     text = "کلمه بعدی",
@@ -430,13 +466,14 @@ private fun PastTimeMachineLab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         RtlArabicText(
                             text = "ذَهَبَ + ${active.first}  =  ${active.second}",
                             style = TextStyle(fontFamily = ArabicDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 38.sp, color = ArabicUnit3Accent)
                         )
                         Text(active.third, style = MaterialTheme.typography.titleLarge, color = TextPrimaryLight)
                     }
+                    Spacer(Modifier.width(8.dp))
                     Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "شنیدن فعل ماضی", tint = ArabicUnit3Accent)
                 }
             }
@@ -528,13 +565,20 @@ private fun PresentAnatomyMatrixLab(
                         onClick = { onSpeakArabic("$past ... $pres", "mat_$idx") },
                         accentColor = ArabicUnit4Accent
                     ) {
+                        @OptIn(ExperimentalLayoutApi::class)
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(who, style = MaterialTheme.typography.labelLarge, color = AmberGoldSecondary)
-                            RtlArabicText(text = "$past  ↔  $pres", style = TextStyle(fontFamily = ArabicDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = TextPrimaryLight))
+                            FlowRow(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(who, style = MaterialTheme.typography.labelLarge, color = AmberGoldSecondary)
+                                RtlArabicText(text = "$past  ↔  $pres", style = TextStyle(fontFamily = ArabicDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = TextPrimaryLight))
+                            }
                             Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "شنیدن مقایسه", tint = ArabicUnit4Accent)
                         }
                     }
@@ -545,29 +589,55 @@ private fun PresentAnatomyMatrixLab(
 
             // Verb Anatomy Dissector
             Text("۳. کالبدشکافی فعل «تَسْمَحينَ» (روی هر بخش بزنید):", style = MaterialTheme.typography.titleMedium, color = TextPrimaryLight)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                anatomyParts.forEachIndexed { idx, (piece, role, _) ->
-                    val active = idx == selectedPart
-                    TvFocusableCard(
-                        onClick = { selectedPart = idx },
-                        accentColor = if (idx == 0) SkyTealPrimary else if (idx == 1) EmeraldMintTertiary else AmberGoldSecondary,
-                        containerColor = if (active) HighlightCardSurface else ElevatedCardSurface,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            RtlArabicText(
-                                text = piece,
-                                style = TextStyle(
-                                    fontFamily = ArabicDisplayFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 22.sp,
-                                    color = if (idx == 0) SkyTealPrimary else if (idx == 1) EmeraldMintTertiary else AmberGoldSecondary
-                                )
-                            )
-                            Text(role, style = MaterialTheme.typography.labelMedium, color = TextSecondaryMuted)
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val isCompact = maxWidth < 460.dp
+                if (isCompact) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        anatomyParts.forEachIndexed { idx, (piece, role, _) ->
+                            val active = idx == selectedPart
+                            val partColor = if (idx == 0) SkyTealPrimary else if (idx == 1) EmeraldMintTertiary else AmberGoldSecondary
+                            TvFocusableCard(
+                                onClick = { selectedPart = idx },
+                                accentColor = partColor,
+                                containerColor = if (active) HighlightCardSurface else ElevatedCardSurface,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    RtlArabicText(
+                                        text = piece,
+                                        style = TextStyle(fontFamily = ArabicDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = partColor)
+                                    )
+                                    Text(role, style = MaterialTheme.typography.labelMedium, color = TextSecondaryMuted)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        anatomyParts.forEachIndexed { idx, (piece, role, _) ->
+                            val active = idx == selectedPart
+                            val partColor = if (idx == 0) SkyTealPrimary else if (idx == 1) EmeraldMintTertiary else AmberGoldSecondary
+                            TvFocusableCard(
+                                onClick = { selectedPart = idx },
+                                accentColor = partColor,
+                                containerColor = if (active) HighlightCardSurface else ElevatedCardSurface,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    RtlArabicText(
+                                        text = piece,
+                                        style = TextStyle(fontFamily = ArabicDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = partColor)
+                                    )
+                                    Text(role, style = MaterialTheme.typography.labelMedium, color = TextSecondaryMuted)
+                                }
+                            }
                         }
                     }
                 }
@@ -604,7 +674,12 @@ private fun JobsDecoderAndWisdomLab(
                 accentColor = ArabicUnit5Accent
             )
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text("جمله نمونه صفحه ۱۴ (کلمه‌به‌کلمه):", style = MaterialTheme.typography.titleMedium, color = TextPrimaryLight)
                 TvSecondaryButton(
                     text = "شنیدن جمله کامل",

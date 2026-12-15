@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Send, X } from 'lucide-react';
-import { getLessonById, getOfflineTutorReply } from '../data/prospect2';
+import {
+  BOOK_META,
+  getLessonByIdAcrossBooks,
+  getTutorReplyForBook,
+} from '../data/booksCatalog';
+import { SubjectBook } from '../types/curriculum';
 
 interface ChatMessage {
   role: 'tutor' | 'student';
@@ -9,6 +14,7 @@ interface ChatMessage {
 
 interface SmartTutorDrawerProps {
   isOpen: boolean;
+  activeBook: SubjectBook;
   lessonId: number;
   prefillPrompt?: string;
   onClose: () => void;
@@ -16,19 +22,27 @@ interface SmartTutorDrawerProps {
 
 export const SmartTutorDrawer: React.FC<SmartTutorDrawerProps> = ({
   isOpen,
+  activeBook,
   lessonId,
   prefillPrompt,
   onClose,
 }) => {
-  const lesson = getLessonById(lessonId);
+  const isArabic = activeBook === 'arabic8';
+  const lesson = getLessonByIdAcrossBooks(lessonId);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: 'tutor',
-      text: `سلام دانش‌آموز عزیز! من معلم هوشمند کتاب پراسپکت ۲ هستم. هر سؤالی درباره «${lesson.titleFa}»، گرامر، تلفظ، معنی لغات یا حل تمرین‌های کتاب داری بپرس تا گام‌به‌گام توضیح دهم.`,
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+
+  useEffect(() => {
+    setMessages([
+      {
+        role: 'tutor',
+        text: isArabic
+          ? `سلام دانش‌آموز عزیز! من معلم هوشمند عربی پایه هشتم هستم. هر سؤالی درباره «${lesson.titleFa}»، اسم‌های اشاره، فعل ماضی و مضارع، مفرد و جمع یا ترجمه داری بپرس تا گام‌به‌گام توضیح دهم.`
+          : `سلام دانش‌آموز عزیز! من معلم هوشمند کتاب پراسپکت ۲ هستم. هر سؤالی درباره «${lesson.titleFa}»، گرامر، تلفظ، معنی لغات یا حل تمرین‌های کتاب داری بپرس تا گام‌به‌گام توضیح دهم.`,
+      },
+    ]);
+  }, [activeBook, lesson.id, lesson.titleFa, isArabic]);
 
   useEffect(() => {
     if (prefillPrompt && isOpen) {
@@ -38,68 +52,52 @@ export const SmartTutorDrawer: React.FC<SmartTutorDrawerProps> = ({
 
   if (!isOpen) return null;
 
-  const sendQuestion = async (questionText?: string) => {
+  const sendQuestion = (questionText?: string) => {
     const q = (questionText ?? input).trim();
     if (!q || loading) return;
 
     setInput('');
-    setMessages((prev) => [...prev, { role: 'student', text: q }]);
     setLoading(true);
-
-    try {
-      if (typeof navigator !== 'undefined' && navigator.onLine) {
-        const res = await fetch('/api/tutor/ask', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            question: q,
-            lessonId,
-            lessonTitle: `${lesson.titleFa} (${lesson.titleEn})`,
-            contextSummary: `${lesson.functionFa}. Key expressions: ${lesson.keyExpressions.join(', ')}`,
-          }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.answer) {
-            setMessages((prev) => [...prev, { role: 'tutor', text: data.answer }]);
-            setLoading(false);
-            return;
-          }
-        }
-      }
-    } catch {
-      // Fall back cleanly to offline diagnostic knowledge base
-    }
-
-    const offlineAnswer = getOfflineTutorReply(q, lessonId);
-    setMessages((prev) => [...prev, { role: 'tutor', text: offlineAnswer }]);
+    const offlineAnswer = getTutorReplyForBook(q, lessonId, activeBook);
+    setMessages((prev) => [
+      ...prev,
+      { role: 'student', text: q },
+      { role: 'tutor', text: offlineAnswer },
+    ]);
     setLoading(false);
   };
 
-  const quickChips = [
-    'تفاوت from Iran و Iranian چیه؟',
-    'تلفظ oo در football و afternoon چه فرقی دارد؟',
-    'چه زمانی از good at و چه زمانی از can استفاده کنیم؟',
-    'توصیه پزشکی با should و Why don’t you چطور است؟',
-  ];
+  const quickChips = isArabic
+    ? [
+        'تفاوت هذا، هذه، ذلك و تلك چیست؟',
+        'نشانه فعل ماضی و فعل مضارع در عربی چیست؟',
+        'جمع مکسر، جمع مذکر سالم و مؤنث سالم چه فرقی دارند؟',
+        'حروف الجر و کلمات پرسشی أين و كم یعنی چه؟',
+      ]
+    : [
+        'تفاوت from Iran و Iranian چیه؟',
+        'تلفظ oo در football و afternoon چه فرقی دارد؟',
+        'چه زمانی از good at و چه زمانی از can استفاده کنیم؟',
+        'توصیه پزشکی با should و Why don’t you چطور است؟',
+      ];
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs">
       <div className="w-full max-w-lg bg-white dark:bg-slate-900 h-full flex flex-col border-r border-slate-200 dark:border-slate-800 shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-5 py-4">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <img
               src="/src/assets/images/tutor_smart_avatar_1794855365158.jpg"
               alt="آواتار معلم هوشمند"
               referrerPolicy="no-referrer"
-              className="h-10 w-10 rounded-full object-cover border border-slate-200 dark:border-slate-700"
+              className="h-10 w-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
             />
-            <div>
-              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                معلم هوشمند پراسپکت ۲
+            <div className="min-w-0">
+              <h2 className="text-base font-extrabold text-slate-900 dark:text-white truncate">
+                معلم هوشمند آفلاین {BOOK_META[activeBook].badgeFa}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                 زمینه فعلی: {lesson.titleFa}
               </p>
             </div>
@@ -110,7 +108,7 @@ export const SmartTutorDrawer: React.FC<SmartTutorDrawerProps> = ({
             data-tv-focusable="true"
             onClick={onClose}
             aria-label="بستن پنجره معلم هوشمند"
-            className="rounded-lg border border-slate-200 dark:border-slate-700 p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="rounded-lg border border-slate-200 dark:border-slate-700 p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
           >
             <X className="h-5 w-5" />
           </button>
@@ -150,7 +148,7 @@ export const SmartTutorDrawer: React.FC<SmartTutorDrawerProps> = ({
                 type="button"
                 data-tv-focusable="true"
                 onClick={() => sendQuestion(chip)}
-                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300 hover:border-teal-500 cursor-pointer"
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300 hover:border-teal-500 cursor-pointer text-right"
               >
                 {chip}
               </button>

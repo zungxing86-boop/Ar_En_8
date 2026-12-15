@@ -23,10 +23,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.curriculum.UnifiedCurriculumCatalog
 import com.example.data.model.CurriculumUnit
@@ -40,7 +38,6 @@ import com.example.ui.viewmodel.TutorDashboardState
 fun HomeScreen(
     dashboardState: TutorDashboardState,
     isWideScreen: Boolean,
-    onSwitchSubject: (SubjectBook) -> Unit,
     onOpenUnit: (unitId: Int, startStage: Int) -> Unit,
     onOpenWeakWordsReview: () -> Unit,
     onOpenAiTutor: () -> Unit,
@@ -52,183 +49,159 @@ fun HomeScreen(
         UnifiedCurriculumCatalog.unitById(dashboardState.preferences.currentUnitId())
     }
     val lastStage = dashboardState.preferences.currentStageIndex()
-    val columns = if (isWideScreen) 2 else 1
     val primaryAccent = if (activeSubject == SubjectBook.ARABIC_8) AmberGoldSecondary else SkyTealPrimary
 
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(columns),
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            horizontal = if (isWideScreen) 28.dp else 16.dp,
-            vertical = 20.dp
-        ),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Dual Book Switcher Bar (Arabic 8th vs English Prospect 2)
-        item(span = { GridItemSpan(columns) }) {
-            BookSwitcherBar(
-                activeSubject = activeSubject,
-                onSwitchSubject = onSwitchSubject
-            )
-        }
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val columns = if (maxWidth >= 660.dp) 2 else 1
+        val useFourKpiRow = maxWidth >= 900.dp
 
-        // Hero Banner
-        item(span = { GridItemSpan(columns) }) {
-            HeroTutorBanner(
-                activeSubject = activeSubject,
-                studentName = dashboardState.preferences.studentName,
-                lastUnit = lastUnit,
-                lastStage = lastStage,
-                isWideScreen = isWideScreen,
-                onContinueClick = { onOpenUnit(lastUnit.id, lastStage) },
-                onAskTutorClick = onOpenAiTutor
-            )
-        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                horizontal = if (isWideScreen) 24.dp else 14.dp,
+                vertical = 14.dp
+            ),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Compact Hero Banner
+            item(span = { GridItemSpan(columns) }) {
+                HeroTutorBanner(
+                    activeSubject = activeSubject,
+                    studentName = dashboardState.preferences.studentName,
+                    lastUnit = lastUnit,
+                    lastStage = lastStage,
+                    isWideScreen = isWideScreen,
+                    onContinueClick = { onOpenUnit(lastUnit.id, lastStage) },
+                    onAskTutorClick = onOpenAiTutor
+                )
+            }
 
-        // KPI / Quick Status Row
-        item(span = { GridItemSpan(columns) }) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                StatChipCard(
-                    title = "پیشرفت این کتاب",
-                    value = "${dashboardState.overallBookPercent}٪",
-                    icon = Icons.Default.AutoGraph,
-                    accent = primaryAccent,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onOpenUnit(lastUnit.id, lastStage) }
-                )
-                StatChipCard(
-                    title = "امتیاز یادگیری",
-                    value = "${dashboardState.preferences.totalXp} XP",
-                    icon = Icons.Default.EmojiEvents,
-                    accent = AmberGoldSecondary,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onOpenUnit(lastUnit.id, lastStage) }
-                )
-                StatChipCard(
-                    title = "واژگان تثبیت‌شده",
-                    value = "${dashboardState.masteredWordsCount} / ${dashboardState.totalSubjectWordsCount}",
-                    icon = Icons.Default.Verified,
-                    accent = EmeraldMintTertiary,
-                    modifier = Modifier.weight(1f),
-                    onClick = onOpenWeakWordsReview
-                )
-                if (isWideScreen) {
-                    StatChipCard(
-                        title = "نیازمند مرور",
-                        value = "${dashboardState.weakWords.size} لغت",
-                        icon = Icons.Default.ReplayCircleFilled,
-                        accent = if (dashboardState.weakWords.isNotEmpty()) CoralError else EmeraldMintTertiary,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenWeakWordsReview
+            // KPI / Quick Status Section (4-col only on >=900dp so 720p TV cards never squish!)
+            item(span = { GridItemSpan(columns) }) {
+                if (useFourKpiRow) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        StatChipCard(
+                            title = "پیشرفت این کتاب",
+                            value = "${dashboardState.overallBookPercent}٪",
+                            icon = Icons.Default.AutoGraph,
+                            accent = primaryAccent,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onOpenUnit(lastUnit.id, lastStage) }
+                        )
+                        StatChipCard(
+                            title = "امتیاز یادگیری",
+                            value = "${dashboardState.preferences.totalXp} XP",
+                            icon = Icons.Default.EmojiEvents,
+                            accent = AmberGoldSecondary,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onOpenUnit(lastUnit.id, lastStage) }
+                        )
+                        StatChipCard(
+                            title = "واژگان تثبیت‌شده",
+                            value = "${dashboardState.masteredWordsCount} / ${dashboardState.totalSubjectWordsCount}",
+                            icon = Icons.Default.Verified,
+                            accent = EmeraldMintTertiary,
+                            modifier = Modifier.weight(1f),
+                            onClick = onOpenWeakWordsReview
+                        )
+                        StatChipCard(
+                            title = "نیازمند مرور",
+                            value = "${dashboardState.weakWords.size} لغت",
+                            icon = Icons.Default.ReplayCircleFilled,
+                            accent = if (dashboardState.weakWords.isNotEmpty()) CoralError else EmeraldMintTertiary,
+                            modifier = Modifier.weight(1f),
+                            onClick = onOpenWeakWordsReview
+                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            StatChipCard(
+                                title = "پیشرفت این کتاب",
+                                value = "${dashboardState.overallBookPercent}٪",
+                                icon = Icons.Default.AutoGraph,
+                                accent = primaryAccent,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onOpenUnit(lastUnit.id, lastStage) }
+                            )
+                            StatChipCard(
+                                title = "امتیاز یادگیری",
+                                value = "${dashboardState.preferences.totalXp} XP",
+                                icon = Icons.Default.EmojiEvents,
+                                accent = AmberGoldSecondary,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onOpenUnit(lastUnit.id, lastStage) }
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            StatChipCard(
+                                title = "واژگان تثبیت‌شده",
+                                value = "${dashboardState.masteredWordsCount} / ${dashboardState.totalSubjectWordsCount}",
+                                icon = Icons.Default.Verified,
+                                accent = EmeraldMintTertiary,
+                                modifier = Modifier.weight(1f),
+                                onClick = onOpenWeakWordsReview
+                            )
+                            StatChipCard(
+                                title = "نیازمند مرور",
+                                value = "${dashboardState.weakWords.size} لغت",
+                                icon = Icons.Default.ReplayCircleFilled,
+                                accent = if (dashboardState.weakWords.isNotEmpty()) CoralError else EmeraldMintTertiary,
+                                modifier = Modifier.weight(1f),
+                                onClick = onOpenWeakWordsReview
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Section Header
+            item(span = { GridItemSpan(columns) }) {
+                if (activeSubject == SubjectBook.ARABIC_8) {
+                    SectionHeaderBadge(
+                        title = "مسیر تصویری و گام‌به‌گام عربی پایه هشتم",
+                        subtitle = "پیش‌درآمد + درس ۱ و ۲ با روخوانی حرکت‌دار، رادار اشاره و ماشین زمان فعل",
+                        accentColor = AmberGoldSecondary
+                    )
+                } else {
+                    SectionHeaderBadge(
+                        title = "مسیر گام‌به‌گام درس‌های کتاب (Prospect 2)",
+                        subtitle = "۷ درس اصلی + ۳ مرور جامع مطابق ترتیب کتاب درسی پایه هشتم",
+                        accentColor = SkyTealPrimary
                     )
                 }
             }
-        }
 
-        // Section Header
-        item(span = { GridItemSpan(columns) }) {
-            if (activeSubject == SubjectBook.ARABIC_8) {
-                SectionHeaderBadge(
-                    title = "مسیر تصویری و گام‌به‌گام عربی پایه هشتم",
-                    subtitle = "کشف کدهای زبان قرآن: گام دوم — درس ۱ و ۲ با رادار اشاره، ماشین زمان ماضی و کالبدشکافی مضارع",
-                    accentColor = AmberGoldSecondary
-                )
-            } else {
-                SectionHeaderBadge(
-                    title = "مسیر گام‌به‌گام درس‌های کتاب (Prospect 2)",
-                    subtitle = "۷ درس اصلی + ۳ مرور جامع مطابق ترتیب و ساختار کتاب درسی پایه هشتم",
-                    accentColor = SkyTealPrimary
-                )
-            }
-        }
-
-        // Curriculum Units
-        items(subjectUnits, key = { it.id }) { unit ->
-            val progress = dashboardState.lessonProgressMap[unit.id]?.completionPercent ?: 0
-            val bestQuiz = dashboardState.lessonProgressMap[unit.id]?.let { p ->
-                if (p.quizTotalQuestions > 0) "${p.quizBestScore}/${p.quizTotalQuestions}" else null
-            }
-            UnitRoadmapCard(
-                unit = unit,
-                completionPercent = progress,
-                bestQuizLabel = bestQuiz,
-                isLastVisited = unit.id == lastUnit.id,
-                onClick = { onOpenUnit(unit.id, 0) }
-            )
-        }
-    }
-}
-
-@Composable
-private fun BookSwitcherBar(
-    activeSubject: SubjectBook,
-    onSwitchSubject: (SubjectBook) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        SubjectBook.entries.forEach { subject ->
-            val selected = activeSubject == subject
-            val accent = if (subject == SubjectBook.ARABIC_8) AmberGoldSecondary else SkyTealPrimary
-            val container = when {
-                selected && subject == SubjectBook.ARABIC_8 -> AmberGoldContainer.copy(alpha = 0.78f)
-                selected -> SkyTealContainer.copy(alpha = 0.85f)
-                else -> DeepSlateSurface
-            }
-            TvFocusableCard(
-                onClick = { onSwitchSubject(subject) },
-                accentColor = accent,
-                containerColor = container,
-                cornerRadius = 16.dp,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("switch_subject_${subject.name}")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        imageVector = if (subject == SubjectBook.ARABIC_8) Icons.Default.AutoStories else Icons.Default.Translate,
-                        contentDescription = subject.titleFa,
-                        tint = if (selected) accent else TextSecondaryMuted,
-                        modifier = Modifier.size(26.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = subject.titleFa,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (selected) TextPrimaryLight else TextSecondaryMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = subject.subtitleFa,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (selected) accent else TextTertiarySubtle,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (selected) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = "کتاب فعال",
-                            tint = accent
-                        )
-                    }
+            // Curriculum Units
+            items(subjectUnits, key = { it.id }) { unit ->
+                val progress = dashboardState.lessonProgressMap[unit.id]?.completionPercent ?: 0
+                val bestQuiz = dashboardState.lessonProgressMap[unit.id]?.let { p ->
+                    if (p.quizTotalQuestions > 0) "${p.quizBestScore}/${p.quizTotalQuestions}" else null
                 }
+                UnitRoadmapCard(
+                    unit = unit,
+                    completionPercent = progress,
+                    bestQuizLabel = bestQuiz,
+                    isLastVisited = unit.id == lastUnit.id,
+                    onClick = { onOpenUnit(unit.id, 0) }
+                )
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HeroTutorBanner(
     activeSubject: SubjectBook,
@@ -250,15 +223,15 @@ private fun HeroTutorBanner(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(DeepSlateSurface)
     ) {
         Image(
             painter = painterResource(id = R.drawable.img_tv_banner_1794882547276),
-            contentDescription = "تصویر پس‌زمینه معلم هوشمند پایه هشتم",
+            contentDescription = "تصویر پس‌زمینه کتاب فعال",
             modifier = Modifier.matchParentSize(),
             contentScale = ContentScale.Crop,
-            alpha = 0.32f
+            alpha = 0.25f
         )
         Box(
             modifier = Modifier
@@ -268,7 +241,7 @@ private fun HeroTutorBanner(
                         colors = listOf(
                             MidnightBg.copy(alpha = 0.94f),
                             MidnightBg.copy(alpha = 0.8f),
-                            DeepSlateSurface.copy(alpha = 0.58f)
+                            DeepSlateSurface.copy(alpha = 0.6f)
                         )
                     )
                 )
@@ -277,12 +250,12 @@ private fun HeroTutorBanner(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(if (isWideScreen) 28.dp else 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(if (isWideScreen) 22.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(50),
@@ -292,7 +265,7 @@ private fun HeroTutorBanner(
                         text = if (isArabic) "عربی پایه هشتم • کشف کدهای زبان قرآن" else "انگلیسی پایه هشتم • Prospect 2",
                         style = MaterialTheme.typography.labelMedium,
                         color = if (isArabic) AmberGoldSecondary else SkyTealPrimary,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                 }
                 Surface(
@@ -300,33 +273,35 @@ private fun HeroTutorBanner(
                     color = EmeraldMintContainer
                 ) {
                     Text(
-                        text = "آفلاین + معلم هوشمند",
+                        text = "۱۰۰٪ آفلاین • بدون نیاز به اینترنت",
                         style = MaterialTheme.typography.labelMedium,
                         color = EmeraldMintTertiary,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                 }
             }
 
             Text(
                 text = "خوش آمدی، $studentName!",
-                style = MaterialTheme.typography.displaySmall,
+                style = if (isWideScreen) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall,
                 color = TextPrimaryLight
             )
             Text(
                 text = if (isArabic) {
-                    "معلم تعاملی عربی پایه هشتم — روخوانی حرکت‌دار، رادار اشاره، ماشین زمان ماضی/مضارع و رمزگشایی جمله بدون حفظ طوطی‌وار"
+                    "روخوانی حرکت‌دار، رادار اشاره، ماشین زمان ماضی/مضارع و رمزگشایی جمله بدون حفظ طوطی‌وار"
                 } else {
-                    "معلم خصوصی تعاملی زبان انگلیسی — آماده اجرا با ریموت کنترل تلویزیون، کیبورد و لمس"
+                    "آموزش کامل ۷ درس کتاب پراسپکت ۲ روی گوشی، تبلت و تلویزیون با تلفظ همزمان و مرور هوشمند"
                 },
-                style = MaterialTheme.typography.bodyLarge,
-                color = TextSecondaryMuted
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondaryMuted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 TvActionButton(
                     text = "ادامه: ${lastUnit.numberLabel} ($stageName)",
@@ -363,28 +338,28 @@ private fun StatChipCard(
         modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = accent.copy(alpha = 0.16f),
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = title,
                         tint = accent,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = TextPrimaryLight,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -401,6 +376,7 @@ private fun StatChipCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UnitRoadmapCard(
     unit: CurriculumUnit,
@@ -417,17 +393,17 @@ private fun UnitRoadmapCard(
             .testTag("unit_card_${unit.id}")
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -478,7 +454,7 @@ private fun UnitRoadmapCard(
                 text = unit.titleEn,
                 isArabic = unit.isArabic,
                 color = TextPrimaryLight,
-                fontSizeSp = if (unit.isArabic) 21 else 20
+                fontSizeSp = if (unit.isArabic) 20 else 18
             )
             Text(
                 text = "${unit.titleFa} — ${unit.themeFa}",
@@ -491,7 +467,7 @@ private fun UnitRoadmapCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 LinearProgressIndicator(
                     progress = { (completionPercent / 100f).coerceIn(0f, 1f) },

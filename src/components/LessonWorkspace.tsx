@@ -15,7 +15,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { LessonData, LessonStage, QuizQuestion, StudentProgress } from '../types/curriculum';
-import { PROSPECT2_VOCAB } from '../data/prospect2';
+import { getVocabForBook } from '../data/booksCatalog';
 import { playFeedbackTone, speakEnglish, stopSpeaking } from '../utils/audioEngine';
 
 interface LessonWorkspaceProps {
@@ -54,6 +54,8 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   onBackHome,
   onAskTutor,
 }) => {
+  const isArabic = lesson.subject === 'arabic8';
+  const bookVocab = getVocabForBook(lesson.subject ?? 'english8');
   const availableStages = lesson.isReview
     ? ALL_STAGES.filter((s) => ['conversation', 'phonics', 'exercises', 'quiz'].includes(s.id))
     : ALL_STAGES;
@@ -73,7 +75,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   const [speechNotice, setSpeechNotice] = useState<string>('');
 
   // Lesson vocab mini-quiz state
-  const lessonVocab = PROSPECT2_VOCAB.filter((v) => v.lessonId === lesson.id);
+  const lessonVocab = bookVocab.filter((v) => v.lessonId === lesson.id);
   const [vocabQuizIdx, setVocabQuizIdx] = useState(0);
   const [vocabQuizFeedback, setVocabQuizFeedback] = useState<{
     correct: boolean;
@@ -247,7 +249,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   const currentVocabItem = lessonVocab[vocabQuizIdx % Math.max(1, lessonVocab.length)];
   const vocabOptions = React.useMemo(() => {
     if (!currentVocabItem) return [];
-    const distractors = PROSPECT2_VOCAB.filter((v) => v.id !== currentVocabItem.id)
+    const distractors = bookVocab.filter((v) => v.id !== currentVocabItem.id)
       .slice(0, 12)
       .sort((a, b) => a.en.localeCompare(b.en))
       .slice(0, 3);
@@ -255,7 +257,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
     // Deterministic rotate based on vocabQuizIdx
     const shift = vocabQuizIdx % combined.length;
     return [...combined.slice(shift), ...combined.slice(0, shift)];
-  }, [currentVocabItem, vocabQuizIdx]);
+  }, [bookVocab, currentVocabItem, vocabQuizIdx]);
 
   return (
     <div className="mx-auto max-w-[1440px] px-6 py-6 space-y-6">
@@ -279,7 +281,13 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
               <span>{lesson.pages}</span>
             </p>
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
-              {lesson.titleFa} — <span className="font-en font-bold text-slate-600 dark:text-slate-300">{lesson.titleEn}</span>
+              {lesson.titleFa} —{' '}
+              <span
+                dir={isArabic ? 'rtl' : 'ltr'}
+                className={`${isArabic ? '' : 'font-en '}font-bold text-slate-600 dark:text-slate-300`}
+              >
+                {lesson.titleEn}
+              </span>
             </h1>
           </div>
         </div>
@@ -334,26 +342,28 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  data-tv-focusable="true"
-                  onClick={handlePlayAllConversation}
-                  className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white cursor-pointer whitespace-nowrap shrink-0 ${
-                    isPlayingAll ? 'bg-rose-600 hover:bg-rose-700' : 'bg-teal-700 hover:bg-teal-800'
-                  }`}
-                >
-                  {isPlayingAll ? (
-                    <>
-                      <Square className="h-4 w-4 fill-current" />
-                      <span>توقف پخش مکالمه</span>
-                    </>
-                  ) : (
-                    <>
-                      <Play className="h-4 w-4 fill-current" />
-                      <span>پخش کامل با هایلایت همزمان</span>
-                    </>
-                  )}
-                </button>
+                {!isArabic && (
+                  <button
+                    type="button"
+                    data-tv-focusable="true"
+                    onClick={handlePlayAllConversation}
+                    className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white cursor-pointer whitespace-nowrap shrink-0 ${
+                      isPlayingAll ? 'bg-rose-600 hover:bg-rose-700' : 'bg-teal-700 hover:bg-teal-800'
+                    }`}
+                  >
+                    {isPlayingAll ? (
+                      <>
+                        <Square className="h-4 w-4 fill-current" />
+                        <span>توقف پخش مکالمه</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-4 w-4 fill-current" />
+                        <span>پخش کامل با هایلایت همزمان</span>
+                      </>
+                    )}
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -402,7 +412,11 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                         </div>
 
                         {/* Synced Karaoke Word Display */}
-                        <p className="font-en text-lg sm:text-xl font-semibold leading-relaxed text-slate-900 dark:text-white flex flex-wrap gap-x-1.5 gap-y-1">
+                        <p
+                          lang={isArabic ? 'ar' : 'en'}
+                          dir={isArabic ? 'rtl' : 'ltr'}
+                          className={`${isArabic ? '' : 'font-en '}text-lg sm:text-xl font-semibold leading-relaxed text-slate-900 dark:text-white flex flex-wrap gap-x-1.5 gap-y-1`}
+                        >
                           {words.map((word, wIdx) => {
                             const highlighted = isLineActive && activeWordIdx === wIdx;
                             return (
@@ -431,35 +445,37 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          data-tv-focusable="true"
-                          onClick={() => handlePlayLine(line.id, line.en)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-500 cursor-pointer whitespace-nowrap"
-                        >
-                          <Volume2 className="h-4 w-4 text-teal-600 dark:text-teal-400" />
-                          <span>شنیدن</span>
-                        </button>
+                      {!isArabic && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            data-tv-focusable="true"
+                            onClick={() => handlePlayLine(line.id, line.en)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-teal-500 cursor-pointer whitespace-nowrap"
+                          >
+                            <Volume2 className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                            <span>شنیدن</span>
+                          </button>
 
-                        <button
-                          type="button"
-                          data-tv-focusable="true"
-                          onClick={() => handlePracticeSpeech(line.id, line.en)}
-                          className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap ${
-                            listeningLineId === line.id
-                              ? 'border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
-                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-amber-500'
-                          }`}
-                        >
-                          {listeningLineId === line.id ? (
-                            <MicOff className="h-4 w-4" />
-                          ) : (
-                            <Mic className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                          )}
-                          <span>تکرار و تمرین تلفظ</span>
-                        </button>
-                      </div>
+                          <button
+                            type="button"
+                            data-tv-focusable="true"
+                            onClick={() => handlePracticeSpeech(line.id, line.en)}
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                              listeningLineId === line.id
+                                ? 'border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-amber-500'
+                            }`}
+                          >
+                            {listeningLineId === line.id ? (
+                              <MicOff className="h-4 w-4" />
+                            ) : (
+                              <Mic className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                            )}
+                            <span>تکرار و تمرین تلفظ</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -476,7 +492,10 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                   className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4"
                 >
                   <div>
-                    <p className="font-en text-xs font-semibold text-teal-700 dark:text-teal-400">
+                    <p
+                      dir={isArabic ? 'rtl' : 'ltr'}
+                      className={`${isArabic ? '' : 'font-en '}text-xs font-semibold text-teal-700 dark:text-teal-400`}
+                    >
                       {practice.title}
                     </p>
                     <h3 className="text-base font-bold text-slate-900 dark:text-white mt-1">
@@ -488,30 +507,38 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                     {practice.pairs.map((pair, idx) => (
                       <div key={idx} className="py-3 flex items-center justify-between gap-3">
                         <div className="space-y-1">
-                          <p className="font-en text-sm font-semibold text-slate-900 dark:text-white">
+                          <p
+                            dir={isArabic ? 'rtl' : 'ltr'}
+                            className={`${isArabic ? '' : 'font-en '}text-sm font-semibold text-slate-900 dark:text-white`}
+                          >
                             {pair.question}
                           </p>
-                          <p className="font-en text-sm text-teal-700 dark:text-teal-400">
+                          <p
+                            dir={isArabic ? 'rtl' : 'ltr'}
+                            className={`${isArabic ? '' : 'font-en '}text-sm text-teal-700 dark:text-teal-400`}
+                          >
                             → {pair.answer}
                           </p>
                           {showPersian && (
                             <p className="text-xs text-slate-500 dark:text-slate-400">{pair.fa}</p>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          data-tv-focusable="true"
-                          onClick={() =>
-                            speakEnglish({
-                              text: `${pair.question} ${pair.answer}`,
-                              rate: progress.speechRate,
-                            })
-                          }
-                          aria-label={`پخش صوت ${pair.question}`}
-                          className="rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-slate-600 dark:text-slate-300 hover:border-teal-500 cursor-pointer shrink-0"
-                        >
-                          <Volume2 className="h-4 w-4" />
-                        </button>
+                        {!isArabic && (
+                          <button
+                            type="button"
+                            data-tv-focusable="true"
+                            onClick={() =>
+                              speakEnglish({
+                                text: `${pair.question} ${pair.answer}`,
+                                rate: progress.speechRate,
+                              })
+                            }
+                            aria-label={`پخش صوت ${pair.question}`}
+                            className="rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-slate-600 dark:text-slate-300 hover:border-teal-500 cursor-pointer shrink-0"
+                          >
+                            <Volume2 className="h-4 w-4" />
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -540,26 +567,43 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                     </div>
 
                     <div className="flex items-center justify-between gap-3">
-                      <h3 className="font-en text-xl font-bold text-slate-900 dark:text-white">
+                      <h3
+                        lang={isArabic ? 'ar' : 'en'}
+                        dir={isArabic ? 'rtl' : 'ltr'}
+                        className={`${isArabic ? '' : 'font-en '}text-xl font-bold text-slate-900 dark:text-white`}
+                      >
                         {v.en}
                       </h3>
-                      <button
-                        type="button"
-                        data-tv-focusable="true"
-                        onClick={() => speakEnglish({ text: v.en, rate: progress.speechRate })}
-                        className="rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 p-2.5 text-teal-700 dark:text-teal-300 cursor-pointer shrink-0"
-                        aria-label={`تلفظ ${v.en}`}
-                      >
-                        <Volume2 className="h-4 w-4" />
-                      </button>
+                      {!isArabic && (
+                        <button
+                          type="button"
+                          data-tv-focusable="true"
+                          onClick={() => speakEnglish({ text: v.en, rate: progress.speechRate })}
+                          className="rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 p-2.5 text-teal-700 dark:text-teal-300 cursor-pointer shrink-0"
+                          aria-label={`تلفظ ${v.en}`}
+                        >
+                          <Volume2 className="h-4 w-4" />
+                        </button>
+                      )}
                     </div>
 
-                    <p className="font-ipa text-xs text-slate-500 dark:text-slate-400">{v.ipa}</p>
+                    <p
+                      dir={isArabic ? 'rtl' : 'ltr'}
+                      className={`${isArabic ? 'text-xs' : 'font-ipa text-xs'} text-slate-500 dark:text-slate-400`}
+                    >
+                      {v.ipa}
+                    </p>
                     <p className="text-base font-bold text-teal-700 dark:text-teal-400">{v.fa}</p>
                   </div>
 
                   <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1">
-                    <p className="font-en text-xs text-slate-700 dark:text-slate-300">{v.exampleEn}</p>
+                    <p
+                      lang={isArabic ? 'ar' : 'en'}
+                      dir={isArabic ? 'rtl' : 'ltr'}
+                      className={`${isArabic ? '' : 'font-en '}text-xs text-slate-700 dark:text-slate-300`}
+                    >
+                      {v.exampleEn}
+                    </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">{v.exampleFa}</p>
                   </div>
                 </div>
@@ -575,21 +619,27 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                     پرسش تعاملی لغات این درس (تثبیت در حافظه)
                   </h3>
                   <p className="text-sm text-slate-500 dark:text-slate-400">
-                    معنی فارسی عبارت انگلیسی زیر چیست؟
+                    {isArabic ? 'معنی فارسی واژه عربی زیر چیست؟' : 'معنی فارسی عبارت انگلیسی زیر چیست؟'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  data-tv-focusable="true"
-                  onClick={() => speakEnglish({ text: currentVocabItem.en, rate: progress.speechRate })}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold cursor-pointer"
-                >
-                  <Volume2 className="h-4 w-4 text-teal-600" />
-                  <span>شنیدن تلفظ</span>
-                </button>
+                {!isArabic && (
+                  <button
+                    type="button"
+                    data-tv-focusable="true"
+                    onClick={() => speakEnglish({ text: currentVocabItem.en, rate: progress.speechRate })}
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                  >
+                    <Volume2 className="h-4 w-4 text-teal-600" />
+                    <span>شنیدن تلفظ</span>
+                  </button>
+                )}
               </div>
 
-              <p className="font-en text-2xl font-extrabold text-slate-900 dark:text-white">
+              <p
+                lang={isArabic ? 'ar' : 'en'}
+                dir={isArabic ? 'rtl' : 'ltr'}
+                className={`${isArabic ? '' : 'font-en '}text-2xl font-extrabold text-slate-900 dark:text-white`}
+              >
                 {currentVocabItem.en}
               </p>
 
@@ -655,7 +705,10 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
               className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6"
             >
               <div className="space-y-2 border-b border-slate-100 dark:border-slate-800 pb-4">
-                <p className="font-en text-xs font-semibold text-teal-700 dark:text-teal-400">
+                <p
+                  dir={isArabic ? 'rtl' : 'ltr'}
+                  className={`${isArabic ? '' : 'font-en '}text-xs font-semibold text-teal-700 dark:text-teal-400`}
+                >
                   {g.titleEn}
                 </p>
                 <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
@@ -667,7 +720,10 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
               </div>
 
               {/* Formula Box */}
-              <div className="rounded-xl bg-slate-900 dark:bg-slate-950 text-amber-300 p-4 font-ipa text-sm sm:text-base text-center">
+              <div
+                dir={isArabic ? 'rtl' : 'ltr'}
+                className={`rounded-xl bg-slate-900 dark:bg-slate-950 text-amber-300 p-4 ${isArabic ? 'font-bold' : 'font-ipa'} text-sm sm:text-base text-center`}
+              >
                 {g.formula}
               </div>
 
@@ -697,20 +753,26 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                   {g.bookExamples.map((ex, i) => (
                     <div key={i} className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="font-en text-sm font-semibold text-slate-900 dark:text-white">
+                        <p
+                          lang={isArabic ? 'ar' : 'en'}
+                          dir={isArabic ? 'rtl' : 'ltr'}
+                          className={`${isArabic ? '' : 'font-en '}text-sm font-semibold text-slate-900 dark:text-white`}
+                        >
                           {ex.en}
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">{ex.fa}</p>
                       </div>
-                      <button
-                        type="button"
-                        data-tv-focusable="true"
-                        onClick={() => speakEnglish({ text: ex.en, rate: progress.speechRate })}
-                        className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer shrink-0"
-                        aria-label="پخش مثال"
-                      >
-                        <Volume2 className="h-3.5 w-3.5" />
-                      </button>
+                      {!isArabic && (
+                        <button
+                          type="button"
+                          data-tv-focusable="true"
+                          onClick={() => speakEnglish({ text: ex.en, rate: progress.speechRate })}
+                          className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer shrink-0"
+                          aria-label="پخش مثال"
+                        >
+                          <Volume2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -722,20 +784,26 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                   {g.extraExamples.map((ex, i) => (
                     <div key={i} className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="font-en text-sm font-semibold text-slate-900 dark:text-white">
+                        <p
+                          lang={isArabic ? 'ar' : 'en'}
+                          dir={isArabic ? 'rtl' : 'ltr'}
+                          className={`${isArabic ? '' : 'font-en '}text-sm font-semibold text-slate-900 dark:text-white`}
+                        >
                           {ex.en}
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">{ex.fa}</p>
                       </div>
-                      <button
-                        type="button"
-                        data-tv-focusable="true"
-                        onClick={() => speakEnglish({ text: ex.en, rate: progress.speechRate })}
-                        className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer shrink-0"
-                        aria-label="پخش مثال"
-                      >
-                        <Volume2 className="h-3.5 w-3.5" />
-                      </button>
+                      {!isArabic && (
+                        <button
+                          type="button"
+                          data-tv-focusable="true"
+                          onClick={() => speakEnglish({ text: ex.en, rate: progress.speechRate })}
+                          className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer shrink-0"
+                          aria-label="پخش مثال"
+                        >
+                          <Volume2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -746,10 +814,16 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                 <p className="text-xs font-bold text-rose-800 dark:text-rose-300">
                   هشدار اشتباه رایج دانش‌آموزان:
                 </p>
-                <p className="font-en text-sm text-rose-700 dark:text-rose-300">
+                <p
+                  dir={isArabic ? 'rtl' : 'ltr'}
+                  className={`${isArabic ? '' : 'font-en '}text-sm text-rose-700 dark:text-rose-300`}
+                >
                   ✗ {g.commonMistakeFa.wrong}
                 </p>
-                <p className="font-en text-sm font-bold text-emerald-700 dark:text-emerald-300">
+                <p
+                  dir={isArabic ? 'rtl' : 'ltr'}
+                  className={`${isArabic ? '' : 'font-en '}text-sm font-bold text-emerald-700 dark:text-emerald-300`}
+                >
                   ✓ {g.commonMistakeFa.right}
                 </p>
                 <p className="text-xs text-slate-700 dark:text-slate-300">
@@ -796,7 +870,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                                 setGrammarAnswers((prev) => ({ ...prev, [pq.id]: oIdx }));
                                 onRecordQuizAnswer(pq, right);
                               }}
-                              className={`font-en text-left rounded-xl border px-4 py-3 text-sm font-semibold cursor-pointer transition-colors ${btnClass}`}
+                              className={`${isArabic ? 'text-right' : 'font-en text-left'} rounded-xl border px-4 py-3 text-sm font-semibold cursor-pointer transition-colors ${btnClass}`}
                             >
                               {opt}
                             </button>
@@ -832,7 +906,10 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
               className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5"
             >
               <div className="space-y-2">
-                <p className="font-en text-sm font-bold text-teal-700 dark:text-teal-400">
+                <p
+                  dir={isArabic ? 'rtl' : 'ltr'}
+                  className={`${isArabic ? '' : 'font-en '}text-sm font-bold text-teal-700 dark:text-teal-400`}
+                >
                   {ph.pattern}
                 </p>
                 <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
@@ -856,28 +933,36 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                     className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-4 flex items-center justify-between gap-3"
                   >
                     <div className="space-y-1">
-                      <p className="font-en text-base font-bold text-slate-900 dark:text-white">
+                      <p
+                        dir={isArabic ? 'rtl' : 'ltr'}
+                        className={`${isArabic ? '' : 'font-en '}text-base font-bold text-slate-900 dark:text-white`}
+                      >
                         {ex.word}
                       </p>
-                      <p className="font-ipa text-xs text-slate-500 dark:text-slate-400">
+                      <p
+                        dir={isArabic ? 'rtl' : 'ltr'}
+                        className={`${isArabic ? 'text-xs' : 'font-ipa text-xs'} text-slate-500 dark:text-slate-400`}
+                      >
                         {ex.ipa}
                       </p>
                       <p className="text-xs text-teal-700 dark:text-teal-400">{ex.fa}</p>
                     </div>
-                    <button
-                      type="button"
-                      data-tv-focusable="true"
-                      onClick={() =>
-                        speakEnglish({
-                          text: ex.word.replace(/\//g, ', '),
-                          rate: progress.speechRate,
-                        })
-                      }
-                      className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 cursor-pointer shrink-0"
-                      aria-label={`پخش تلفظ ${ex.word}`}
-                    >
-                      <Volume2 className="h-4 w-4 text-teal-600" />
-                    </button>
+                    {!isArabic && (
+                      <button
+                        type="button"
+                        data-tv-focusable="true"
+                        onClick={() =>
+                          speakEnglish({
+                            text: ex.word.replace(/\//g, ', '),
+                            rate: progress.speechRate,
+                          })
+                        }
+                        className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 cursor-pointer shrink-0"
+                        aria-label={`پخش تلفظ ${ex.word}`}
+                      >
+                        <Volume2 className="h-4 w-4 text-teal-600" />
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -905,7 +990,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
               </div>
 
               {/* Optional Playable Listening Script */}
-              {ex.audioScript && ex.audioScript.length > 0 && (
+              {!isArabic && ex.audioScript && ex.audioScript.length > 0 && (
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-4 space-y-3">
                   <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     پخش فایل صوتی تمرین کتاب (Listening):
@@ -969,7 +1054,10 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1">
-                          <p className="font-en text-sm font-bold text-teal-700 dark:text-teal-400">
+                          <p
+                            dir={isArabic ? 'rtl' : 'ltr'}
+                            className={`${isArabic ? '' : 'font-en '}text-sm font-bold text-teal-700 dark:text-teal-400`}
+                          >
                             {item.promptEn}
                           </p>
                           <p className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -1022,13 +1110,13 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                       <div className="flex flex-wrap items-center gap-3">
                         <input
                           type="text"
-                          dir="ltr"
+                          dir={isArabic ? 'rtl' : 'ltr'}
                           value={val}
                           onChange={(e) =>
                             setExerciseInputs((prev) => ({ ...prev, [item.id]: e.target.value }))
                           }
-                          placeholder="پاسخ انگلیسی را بنویسید..."
-                          className="flex-1 min-w-[220px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-4 py-2.5 font-en text-base font-semibold text-slate-900 dark:text-white"
+                          placeholder={isArabic ? 'پاسخ را بنویسید...' : 'پاسخ انگلیسی را بنویسید...'}
+                          className={`flex-1 min-w-[220px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-4 py-2.5 ${isArabic ? '' : 'font-en '}text-base font-semibold text-slate-900 dark:text-white`}
                         />
 
                         <button
@@ -1090,7 +1178,10 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                       {(status === 'correct' || status === 'revealed') && (
                         <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-3.5 space-y-1 text-xs text-emerald-900 dark:text-emerald-200">
                           <p className="font-bold">
-                            پاسخ صحیح: <span className="font-en text-sm">{item.answer}</span>
+                            پاسخ صحیح:{' '}
+                            <span dir={isArabic ? 'rtl' : 'ltr'} className={`${isArabic ? '' : 'font-en '}text-sm`}>
+                              {item.answer}
+                            </span>
                           </p>
                           <p>{item.explanationFa}</p>
                           <p className="text-teal-800 dark:text-teal-300 font-semibold">

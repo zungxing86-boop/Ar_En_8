@@ -97,6 +97,23 @@ fun PronunciationLabScreen(
             }
         }
 
+        if (!isWideScreen) {
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(0.75f to "آهسته", 0.95f to "عادی", 1.2f to "سریع").forEach { (rate, lbl) ->
+                    val active = kotlin.math.abs(playbackState.speechRate - rate) < 0.1f
+                    TvSecondaryButton(
+                        text = lbl,
+                        accentColor = if (active) AmberGoldSecondary else TextTertiarySubtle,
+                        onClick = { onSetSpeechRate(rate) }
+                    )
+                }
+            }
+        }
+
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(LabTab.entries) { tab ->
                 val selected = activeTab == tab
@@ -173,12 +190,17 @@ fun PronunciationLabScreen(
                                         onClick = { onPlayText(w.word, "lab_ph_${spot.id}_$idx", -1, selectedUnit.isArabic) },
                                         accentColor = AmberGoldSecondary
                                     ) {
+                                        @OptIn(ExperimentalLayoutApi::class)
                                         Row(
                                             modifier = Modifier.fillMaxWidth().padding(12.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            FlowRow(
+                                                modifier = Modifier.weight(1f),
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
                                                 TargetLanguageText(text = w.word, isArabic = selectedUnit.isArabic)
                                                 Text(text = w.phonetic, style = MaterialTheme.typography.labelMedium, color = SkyTealPrimary)
                                                 Text(text = w.persian, style = MaterialTheme.typography.bodyMedium, color = TextSecondaryMuted)
@@ -201,10 +223,11 @@ fun PronunciationLabScreen(
                         contentPadding = PaddingValues(bottom = 24.dp)
                     ) {
                         item {
-                            Row(
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
                                     text = "${mainConv.titleFa} — پخش با هایلایت کلمات",
@@ -325,7 +348,11 @@ private fun SpeakingCoachView(
                     )
                     Text(text = activePair.second, style = MaterialTheme.typography.bodyLarge, color = TextSecondaryMuted)
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         TvActionButton(
                             text = "۱. اول گوش کن",
                             icon = Icons.AutoMirrored.Filled.VolumeUp,

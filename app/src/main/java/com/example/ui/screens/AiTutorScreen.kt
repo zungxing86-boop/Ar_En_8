@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ai.TutorStreamState
 import com.example.data.curriculum.UnifiedCurriculumCatalog
@@ -46,7 +47,7 @@ fun AiTutorScreen(
 
     LaunchedEffect(initialPrompt) {
         if (!initialPrompt.isNullOrBlank()) {
-            onSendPrompt(initialPrompt, selectedUnit, false)
+            onSendPrompt(initialPrompt, selectedUnit, true)
         }
     }
 
@@ -80,20 +81,21 @@ fun AiTutorScreen(
             .padding(horizontal = if (isWideScreen) 28.dp else 14.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             SectionHeaderBadge(
-                title = "معلم هوشمند (${activeSubject.titleFa})",
+                title = "معلم هوشمند آفلاین (${activeSubject.titleFa})",
                 subtitle = if (activeSubject == SubjectBook.ARABIC_8) {
-                    "آموزش الگوها، روخوانی حرکت‌دار و رمزگشایی جمله عربی به فارسی (آنلاین و آفلاین)"
+                    "آموزش الگوها، روخوانی حرکت‌دار و رمزگشایی جمله عربی به فارسی — کاملاً آفلاین"
                 } else {
-                    "پاسخ‌گویی به سؤالات، مثال‌های بیشتر خارج از کتاب و آموزش مجدد نقاط ضعف"
+                    "پاسخ‌گویی کاملاً آفلاین به سؤالات، مثال‌های بیشتر و تحلیل نقاط ضعف"
                 },
                 accentColor = AmberGoldSecondary,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxWidth()
             )
             TvSecondaryButton(
                 text = "شروع گفتگوی جدید",
@@ -127,18 +129,26 @@ fun AiTutorScreen(
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(quickPrompts) { prompt ->
                 TvFocusableCard(
-                    onClick = { onSendPrompt(prompt, selectedUnit, false) },
+                    onClick = { onSendPrompt(prompt, selectedUnit, true) },
                     accentColor = AmberGoldSecondary,
                     containerColor = AmberGoldContainer.copy(alpha = 0.45f),
                     cornerRadius = 12.dp
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        modifier = Modifier
+                            .widthIn(max = 260.dp)
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = AmberGoldSecondary, modifier = Modifier.size(16.dp))
-                        Text(text = prompt, style = MaterialTheme.typography.labelMedium, color = TextPrimaryLight)
+                        Text(
+                            text = prompt,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextPrimaryLight,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -183,43 +193,87 @@ fun AiTutorScreen(
             }
         }
 
-        // Input Row + Offline Fallback Button
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OutlinedTextField(
-                value = inputText,
-                onValueChange = { inputText = it },
-                placeholder = { Text(if (activeSubject == SubjectBook.ARABIC_8) "سؤال خود درباره عربی هشتم را بنویسید..." else "سؤال خود را به فارسی یا انگلیسی بنویسید...") },
-                singleLine = true,
-                modifier = Modifier.weight(1f).testTag("ai_tutor_input"),
-                shape = RoundedCornerShape(14.dp)
-            )
-            TvActionButton(
-                text = "ارسال به معلم",
-                icon = Icons.AutoMirrored.Filled.Send,
-                onClick = {
-                    val q = inputText.trim()
-                    if (q.isNotEmpty()) {
-                        onSendPrompt(q, selectedUnit, false)
+        // Input Row + Weakness Check Button (100% offline, stacked cleanly on phones, inline on wide/TV)
+        if (isWideScreen) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = inputText,
+                    onValueChange = { inputText = it },
+                    placeholder = { Text(if (activeSubject == SubjectBook.ARABIC_8) "سؤال خود درباره عربی هشتم را بنویسید..." else "سؤال خود را به فارسی یا انگلیسی بنویسید...") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f).testTag("ai_tutor_input"),
+                    shape = RoundedCornerShape(14.dp)
+                )
+                TvActionButton(
+                    text = "پرسش از معلم",
+                    icon = Icons.AutoMirrored.Filled.Send,
+                    onClick = {
+                        val q = inputText.trim()
+                        if (q.isNotEmpty()) {
+                            onSendPrompt(q, selectedUnit, true)
+                            inputText = ""
+                        }
+                    },
+                    modifier = Modifier.testTag("ai_tutor_send_button")
+                )
+                TvSecondaryButton(
+                    text = "مرور و نکات درس",
+                    icon = Icons.Default.AutoStories,
+                    accentColor = EmeraldMintTertiary,
+                    onClick = {
+                        val q = inputText.ifBlank { "نکات مهم و مثال‌های اضافه این درس را بگو" }
+                        onSendPrompt(q, selectedUnit, true)
                         inputText = ""
-                    }
-                },
-                modifier = Modifier.testTag("ai_tutor_send_button")
-            )
-            TvSecondaryButton(
-                text = "پاسخ آفلاین",
-                icon = Icons.Default.WifiOff,
-                accentColor = EmeraldMintTertiary,
-                onClick = {
-                    val q = inputText.ifBlank { "نکات مهم و مثال‌های اضافه این درس را بگو" }
-                    onSendPrompt(q, selectedUnit, true)
-                    inputText = ""
-                },
-                modifier = Modifier.testTag("ai_tutor_offline_button")
-            )
+                    },
+                    modifier = Modifier.testTag("ai_tutor_offline_button")
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = inputText,
+                    onValueChange = { inputText = it },
+                    placeholder = { Text(if (activeSubject == SubjectBook.ARABIC_8) "سؤال خود درباره عربی هشتم را بنویسید..." else "سؤال خود را به فارسی یا انگلیسی بنویسید...") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("ai_tutor_input"),
+                    shape = RoundedCornerShape(14.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TvActionButton(
+                        text = "پرسش از معلم",
+                        icon = Icons.AutoMirrored.Filled.Send,
+                        onClick = {
+                            val q = inputText.trim()
+                            if (q.isNotEmpty()) {
+                                onSendPrompt(q, selectedUnit, true)
+                                inputText = ""
+                            }
+                        },
+                        modifier = Modifier.weight(1f).testTag("ai_tutor_send_button")
+                    )
+                    TvSecondaryButton(
+                        text = "مرور درس",
+                        icon = Icons.Default.AutoStories,
+                        accentColor = EmeraldMintTertiary,
+                        onClick = {
+                            val q = inputText.ifBlank { "نکات مهم و مثال‌های اضافه این درس را بگو" }
+                            onSendPrompt(q, selectedUnit, true)
+                            inputText = ""
+                        },
+                        modifier = Modifier.weight(1f).testTag("ai_tutor_offline_button")
+                    )
+                }
+            }
         }
     }
 }
@@ -256,9 +310,8 @@ private fun ChatBubble(message: ChatMessage) {
                     Text(
                         text = when {
                             message.isStudent -> "شما"
-                            message.isOfflineFallback -> "معلم هوشمند (حالت آفلاین)"
-                            message.isError -> "وضعیت اتصال معلم"
-                            else -> "معلم هوشمند (آنلاین)"
+                            message.isError -> "راهنمای معلم"
+                            else -> "معلم هوشمند آفلاین"
                         },
                         style = MaterialTheme.typography.labelMedium,
                         color = if (message.isStudent) SkyTealPrimary else AmberGoldSecondary

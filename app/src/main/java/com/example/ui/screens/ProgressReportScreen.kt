@@ -82,32 +82,67 @@ fun ProgressReportScreen(
                 colors = CardDefaults.cardColors(containerColor = DeepSlateSurface),
                 shape = RoundedCornerShape(20.dp)
             ) {
-                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedTextField(
-                            value = editingName,
-                            onValueChange = { editingName = it },
-                            label = { Text("نام دانش‌آموز") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        TvActionButton(
-                            text = "ذخیره نام",
-                            icon = Icons.Default.Save,
-                            onClick = { onUpdateStudentName(editingName) }
-                        )
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (isWideScreen) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = editingName,
+                                onValueChange = { editingName = it },
+                                label = { Text("نام دانش‌آموز") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            TvActionButton(
+                                text = "ذخیره نام",
+                                icon = Icons.Default.Save,
+                                onClick = { onUpdateStudentName(editingName) }
+                            )
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
+                                value = editingName,
+                                onValueChange = { editingName = it },
+                                label = { Text("نام دانش‌آموز") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            TvActionButton(
+                                text = "ذخیره نام",
+                                icon = Icons.Default.Save,
+                                onClick = { onUpdateStudentName(editingName) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        SummaryMetricBox("پیشرفت این کتاب", "${dashboardState.overallBookPercent}٪", SkyTealPrimary, Modifier.weight(1f))
-                        SummaryMetricBox("امتیاز کل", "${dashboardState.preferences.totalXp} XP", AmberGoldSecondary, Modifier.weight(1f))
-                        SummaryMetricBox("لغات تثبیت‌شده", "${dashboardState.masteredWordsCount}/${dashboardState.totalSubjectWordsCount}", EmeraldMintTertiary, Modifier.weight(1f))
-                        SummaryMetricBox("نیازمند مرور", "${dashboardState.weakWords.size}", CoralError, Modifier.weight(1f))
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val fourCols = maxWidth >= 820.dp
+                        if (fourCols) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                SummaryMetricBox("پیشرفت این کتاب", "${dashboardState.overallBookPercent}٪", SkyTealPrimary, Modifier.weight(1f))
+                                SummaryMetricBox("امتیاز کل", "${dashboardState.preferences.totalXp} XP", AmberGoldSecondary, Modifier.weight(1f))
+                                SummaryMetricBox("لغات تثبیت‌شده", "${dashboardState.masteredWordsCount}/${dashboardState.totalSubjectWordsCount}", EmeraldMintTertiary, Modifier.weight(1f))
+                                SummaryMetricBox("نیازمند مرور", "${dashboardState.weakWords.size}", CoralError, Modifier.weight(1f))
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    SummaryMetricBox("پیشرفت این کتاب", "${dashboardState.overallBookPercent}٪", SkyTealPrimary, Modifier.weight(1f))
+                                    SummaryMetricBox("امتیاز کل", "${dashboardState.preferences.totalXp} XP", AmberGoldSecondary, Modifier.weight(1f))
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    SummaryMetricBox("لغات تثبیت‌شده", "${dashboardState.masteredWordsCount}/${dashboardState.totalSubjectWordsCount}", EmeraldMintTertiary, Modifier.weight(1f))
+                                    SummaryMetricBox("نیازمند مرور", "${dashboardState.weakWords.size}", CoralError, Modifier.weight(1f))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -155,7 +190,11 @@ fun ProgressReportScreen(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         TvActionButton(
                             text = "تمرین لغات فراموش‌شده",
                             icon = Icons.Default.Replay,
@@ -185,35 +224,62 @@ fun ProgressReportScreen(
         items(subjectUnits, key = { it.id }) { unit ->
             val progress = dashboardState.lessonProgressMap[unit.id]
             val percent = progress?.completionPercent ?: 0
+            val quizInfo = if ((progress?.quizAttempts ?: 0) > 0) {
+                "بهترین نمره آزمون: ${progress?.quizBestScore}/${progress?.quizTotalQuestions}"
+            } else {
+                "هنوز آزمون پایان بخش داده نشده"
+            }
             TvFocusableCard(
                 onClick = { onOpenLesson(unit.id) },
                 accentColor = unit.accentColor
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                if (isWideScreen) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${unit.numberLabel}: ${unit.titleFa}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = TextPrimaryLight
+                            )
+                            Text(text = quizInfo, style = MaterialTheme.typography.bodyMedium, color = TextTertiarySubtle)
+                        }
+                        LinearProgressIndicator(
+                            progress = { percent / 100f },
+                            modifier = Modifier.width(120.dp).height(8.dp).clip(RoundedCornerShape(4.dp)),
+                            color = unit.accentColor,
+                            trackColor = SubtleOutline
+                        )
+                        Text(text = "$percent٪", style = MaterialTheme.typography.labelLarge, color = unit.accentColor)
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(
                             text = "${unit.numberLabel}: ${unit.titleFa}",
                             style = MaterialTheme.typography.titleMedium,
                             color = TextPrimaryLight
                         )
-                        val quizInfo = if ((progress?.quizAttempts ?: 0) > 0) {
-                            "بهترین نمره آزمون: ${progress?.quizBestScore}/${progress?.quizTotalQuestions}"
-                        } else {
-                            "هنوز آزمون پایان بخش داده نشده"
-                        }
                         Text(text = quizInfo, style = MaterialTheme.typography.bodyMedium, color = TextTertiarySubtle)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            LinearProgressIndicator(
+                                progress = { percent / 100f },
+                                modifier = Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)),
+                                color = unit.accentColor,
+                                trackColor = SubtleOutline
+                            )
+                            Text(text = "$percent٪", style = MaterialTheme.typography.labelLarge, color = unit.accentColor)
+                        }
                     }
-                    LinearProgressIndicator(
-                        progress = { percent / 100f },
-                        modifier = Modifier.width(120.dp).height(8.dp).clip(RoundedCornerShape(4.dp)),
-                        color = unit.accentColor,
-                        trackColor = SubtleOutline
-                    )
-                    Text(text = "$percent٪", style = MaterialTheme.typography.labelLarge, color = unit.accentColor)
                 }
             }
         }

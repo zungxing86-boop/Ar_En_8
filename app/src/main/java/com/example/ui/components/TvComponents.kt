@@ -24,6 +24,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -47,7 +49,7 @@ fun TvFocusableCard(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.03f else 1f,
+        targetValue = if (isFocused) 1.015f else 1f,
         animationSpec = spring(dampingRatio = 0.7f, stiffness = 400f),
         label = "tvCardScale"
     )
@@ -89,7 +91,7 @@ fun TvActionButton(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.05f else 1f,
+        targetValue = if (isFocused) 1.02f else 1f,
         animationSpec = spring(dampingRatio = 0.7f, stiffness = 420f),
         label = "tvButtonScale"
     )
@@ -109,13 +111,19 @@ fun TvActionButton(
             disabledContentColor = TextTertiarySubtle
         ),
         border = if (isFocused) BorderStroke(3.dp, TextPrimaryLight) else null,
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
     ) {
         if (icon != null) {
             Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text = text, style = MaterialTheme.typography.labelLarge)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -130,7 +138,7 @@ fun TvSecondaryButton(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.04f else 1f,
+        targetValue = if (isFocused) 1.02f else 1f,
         animationSpec = spring(dampingRatio = 0.75f, stiffness = 400f),
         label = "tvSecScale"
     )
@@ -151,13 +159,19 @@ fun TvSecondaryButton(
             containerColor = if (isFocused) accentColor.copy(alpha = 0.18f) else DeepSlateSurface,
             contentColor = if (isFocused) TextPrimaryLight else accentColor
         ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
     ) {
         if (icon != null) {
             Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
         }
-        Text(text = text, style = MaterialTheme.typography.labelLarge)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -177,7 +191,7 @@ fun LtrEnglishText(
     )
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Text(text = text, style = style, modifier = modifier)
+        Text(text = text, style = style, softWrap = true, modifier = modifier)
     }
 }
 
@@ -197,7 +211,7 @@ fun RtlArabicText(
     )
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Text(text = text, style = style, modifier = modifier)
+        Text(text = text, style = style, softWrap = true, modifier = modifier)
     }
 }
 
@@ -309,17 +323,19 @@ fun SectionHeaderBadge(
                 .background(accentColor)
         )
         Spacer(Modifier.width(12.dp))
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineSmall,
-                color = TextPrimaryLight
+                color = TextPrimaryLight,
+                softWrap = true
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextTertiarySubtle
+                    color = TextTertiarySubtle,
+                    softWrap = true
                 )
             }
         }

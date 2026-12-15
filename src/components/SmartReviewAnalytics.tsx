@@ -1,10 +1,11 @@
 import React from 'react';
 import { AlertTriangle, Award, BarChart3, CheckCircle2, Play, RotateCcw } from 'lucide-react';
-import { ALL_LESSONS, PROSPECT2_VOCAB } from '../data/prospect2';
-import { LessonStage, StudentProgress } from '../types/curriculum';
+import { BOOK_META, getLessonsForBook, getVocabForBook } from '../data/booksCatalog';
+import { LessonStage, StudentProgress, SubjectBook } from '../types/curriculum';
 import { getWeakVocabIds } from '../utils/storage';
 
 interface SmartReviewAnalyticsProps {
+  activeBook: SubjectBook;
   progress: StudentProgress;
   onOpenLesson: (lessonId: number, stage?: LessonStage) => void;
   onGoToVocabReview: () => void;
@@ -12,21 +13,26 @@ interface SmartReviewAnalyticsProps {
 }
 
 export const SmartReviewAnalytics: React.FC<SmartReviewAnalyticsProps> = ({
+  activeBook,
   progress,
   onOpenLesson,
   onGoToVocabReview,
   onResetProgress,
 }) => {
-  const weakVocabIds = getWeakVocabIds(progress.vocabSRS);
+  const isArabic = activeBook === 'arabic8';
+  const lessons = getLessonsForBook(activeBook);
+  const vocab = getVocabForBook(activeBook);
+
+  const weakVocabIds = getWeakVocabIds(progress.vocabSRS, vocab);
   const weakVocabItems = weakVocabIds
-    .map((id) => PROSPECT2_VOCAB.find((v) => v.id === id))
+    .map((id) => vocab.find((v) => v.id === id))
     .filter((v): v is NonNullable<typeof v> => Boolean(v));
 
   const weakQuestions = Object.entries(progress.weakGrammarIds)
     .filter(([, count]) => count > 0)
     .sort((a, b) => b[1] - a[1])
     .map(([qId, count]) => {
-      for (const lesson of ALL_LESSONS) {
+      for (const lesson of lessons) {
         const fromQuiz = lesson.quiz.find((q) => q.id === qId);
         if (fromQuiz) return { question: fromQuiz, lesson, count };
         for (const g of lesson.grammar) {
@@ -43,14 +49,14 @@ export const SmartReviewAnalytics: React.FC<SmartReviewAnalyticsProps> = ({
     totalAnswered > 0 ? Math.round((progress.totalCorrect / totalAnswered) * 100) : 100;
 
   return (
-    <div className="mx-auto max-w-[1440px] px-6 py-6 space-y-8">
+    <div className="mx-auto max-w-[1440px] px-4 sm:px-6 py-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
-            سیستم مرور هوشمند و کارنامه یادگیری
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+            کارنامه یادگیری و مرور هوشمند — {BOOK_META[activeBook].titleFa}
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            تحلیل میزان تسلط در هر درس، ثبت پاسخ‌های صحیح و غلط، و پیشنهاد تمرین تقویتی روی نقاط ضعف.
+            تحلیل میزان تسلط در درس‌های این کتاب، ثبت پاسخ‌ها و پیشنهاد تمرین تقویتی روی نقاط ضعف.
           </p>
         </div>
 
@@ -66,7 +72,7 @@ export const SmartReviewAnalytics: React.FC<SmartReviewAnalyticsProps> = ({
       </div>
 
       {/* Top Report KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
           <p className="text-xs text-slate-500 dark:text-slate-400">دقت پاسخگویی</p>
           <p className="mt-2 text-2xl font-extrabold text-teal-700 dark:text-teal-400 tabular-nums">
@@ -78,7 +84,7 @@ export const SmartReviewAnalytics: React.FC<SmartReviewAnalyticsProps> = ({
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-          <p className="text-xs text-slate-500 dark:text-slate-400">تمرین‌های حل‌شده کتاب</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">تمرین‌های حل‌شده</p>
           <p className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
             {progress.solvedExerciseIds.length} مورد
           </p>
@@ -106,12 +112,11 @@ export const SmartReviewAnalytics: React.FC<SmartReviewAnalyticsProps> = ({
 
       {/* Weak Spots Action Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Weak Vocabulary */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-amber-500" />
-              <span>واژگان فراموش‌شده و نیازمند مرور</span>
+              <span>واژگان فراموش‌شده این کتاب</span>
             </h2>
             <button
               type="button"
@@ -128,13 +133,16 @@ export const SmartReviewAnalytics: React.FC<SmartReviewAnalyticsProps> = ({
               {weakVocabItems.slice(0, 6).map((item) => (
                 <div key={item.id} className="py-3 flex items-center justify-between gap-3">
                   <div>
-                    <p className="font-en text-sm font-bold text-slate-900 dark:text-white">
+                    <p
+                      dir={isArabic ? 'rtl' : 'ltr'}
+                      className={`${isArabic ? '' : 'font-en'} text-sm font-bold text-slate-900 dark:text-white`}
+                    >
                       {item.en}
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">{item.fa}</p>
                   </div>
                   <span className="text-xs font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
-                    {progress.vocabSRS[item.id]?.wrongCount ?? 0} خطا · درس {item.lessonId}
+                    {progress.vocabSRS[item.id]?.wrongCount ?? 0} خطا
                   </span>
                 </div>
               ))}
@@ -147,11 +155,10 @@ export const SmartReviewAnalytics: React.FC<SmartReviewAnalyticsProps> = ({
           )}
         </div>
 
-        {/* Weak Grammar / Exam Topics */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
           <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <BarChart3 className="h-5 w-5 text-teal-600" />
-            <span>نقاط ضعف گرامری و پیشنهادی</span>
+            <span>نقاط ضعف قواعد و پیشنهادی</span>
           </h2>
 
           {weakQuestions.length > 0 ? (
@@ -161,7 +168,7 @@ export const SmartReviewAnalytics: React.FC<SmartReviewAnalyticsProps> = ({
                   key={question.id}
                   className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between gap-3"
                 >
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0">
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {lesson.titleFa} · تکرار خطا: {count} بار
                     </p>
@@ -188,7 +195,7 @@ export const SmartReviewAnalytics: React.FC<SmartReviewAnalyticsProps> = ({
             </div>
           ) : (
             <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-5 text-sm text-slate-600 dark:text-slate-300">
-              هنوز نقطه ضعفی در بخش گرامر و آزمون‌ها ثبت نشده است. با شرکت در آزمون هر درس، سیستم به صورت خودکار مباحث نیازمند تمرین بیشتر را اینجا پیشنهاد می‌دهد.
+              هنوز نقطه ضعفی در بخش قواعد و آزمون‌های این کتاب ثبت نشده است.
             </div>
           )}
         </div>
@@ -198,11 +205,11 @@ export const SmartReviewAnalytics: React.FC<SmartReviewAnalyticsProps> = ({
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
         <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
           <Award className="h-5 w-5 text-amber-500" />
-          <span>پیشرفت به تفکیک درس‌های کتاب</span>
+          <span>پیشرفت به تفکیک درس‌های {BOOK_META[activeBook].badgeFa}</span>
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {ALL_LESSONS.map((lesson) => {
+          {lessons.map((lesson) => {
             const done = progress.completedStages[String(lesson.id)] ?? [];
             const total = lesson.isReview ? 3 : 6;
             const pct = Math.min(100, Math.round((done.length / total) * 100));
@@ -213,12 +220,12 @@ export const SmartReviewAnalytics: React.FC<SmartReviewAnalyticsProps> = ({
                 key={lesson.id}
                 className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between gap-4"
               >
-                <div className="space-y-1.5 flex-1">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="font-bold text-slate-900 dark:text-white">
+                <div className="space-y-1.5 flex-1 min-w-0">
+                  <div className="flex items-center justify-between text-sm gap-2">
+                    <span className="font-bold text-slate-900 dark:text-white truncate">
                       {lesson.titleFa}
                     </span>
-                    <span className="text-xs font-bold text-teal-700 dark:text-teal-400 tabular-nums">
+                    <span className="text-xs font-bold text-teal-700 dark:text-teal-400 tabular-nums shrink-0">
                       {pct}٪
                     </span>
                   </div>

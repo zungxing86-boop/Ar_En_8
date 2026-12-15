@@ -1,132 +1,37 @@
 package com.example.ai
 
-import android.util.Log
 import com.example.data.curriculum.Arabic8Units
-import com.example.data.curriculum.Prospect2Catalog
 import com.example.data.curriculum.UnifiedCurriculumCatalog
 import com.example.data.model.CurriculumUnit
-import com.example.data.model.SubjectBook
-import com.google.firebase.Firebase
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.content
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.withTimeout
-
-private const val TAG = "SmartTutorRepository"
 
 sealed interface TutorStreamState {
     data object Idle : TutorStreamState
     data object Loading : TutorStreamState
     data class Streaming(val text: String) : TutorStreamState
-    data class Success(val text: String, val isOfflineFallback: Boolean = false) : TutorStreamState
+    data class Success(val text: String, val isOfflineFallback: Boolean = true) : TutorStreamState
     data class Error(val message: String) : TutorStreamState
 }
 
+/**
+ * 100% Offline Rule-Based & Curriculum-Aware Smart Tutor Engine.
+ * Works completely without internet access for both Arabic 8th Grade and Prospect 2 English 8th Grade.
+ */
 class SmartTutorRepository {
-
-    private val englishModel by lazy {
-        Firebase.ai.generativeModel(
-            modelName = "gemini-3.8-flash",
-            systemInstruction = content {
-                text(
-                    """
-                    شما «معلم هوشمند و مهربان زبان انگلیسی پایه هشتم ایران (کتاب Prospect 2)» هستید.
-                    مخاطب شما دانش‌آموز پایه هشتم (۱۳ تا ۱۴ ساله) در محیط خانه یا مدرسه است.
-                    اصول تدریس شما:
-                    1. پاسخ‌ها را به زبان فارسی روان، صمیمی، کوتاه و مناسب نمایشگر تلویزیون بنویسید.
-                    2. تمام مثال‌ها و جملات انگلیسی را با ترجمه فارسی و تلفظ ساده بنویسید.
-                    3. به جای دادن فوری جواب تمرین، ابتدا راهنمایی گام‌به‌گام و قاعده آموزشی بدهید.
-                    4. برای گرامر و لغات، علاوه بر محتوای کتاب Prospect 2، مثال‌های جدید و کاربردی خارج از کتاب هم ارائه دهید.
-                    5. نقاط ضعف دانش‌آموز را با تشویق و تمرین ساده اصلاح کنید.
-                    """.trimIndent()
-                )
-            }
-        )
-    }
-
-    private val arabicModel by lazy {
-        Firebase.ai.generativeModel(
-            modelName = "gemini-3.8-flash",
-            systemInstruction = content {
-                text(
-                    """
-                    شما «معلم هوشمند و مهربان عربی پایه هشتم ایران (کشف کدهای زبان قرآن — گام دوم)» هستید.
-                    مخاطب شما دانش‌آموز پایه هشتم (۱۳ تا ۱۴ ساله) است.
-                    قوانین طلایی تدریس عربی پایه هشتم (بسیار مهم):
-                    1. هرگز از دانش‌آموز نخواهید فارسی را به عربی ترجمه کند (خارج از اهداف کتاب است).
-                    2. هرگز حفظ طوطی‌وار و خشک جدول صرف افعال ندهید؛ به جای آن الگوها را آموزش دهید:
-                       - شناسه‌های فعل ماضی: تُ (من)، تَ/تِ (تو)، نا (ما)، وا (آنها)
-                       - پیشوندهای زمان حال (مضارع): أَ، تَ، یَ، نَ و ساختار «تَـ ... ـینَ» مثل تَفْعَلینَ / تَسْمَحینَ
-                       - اسم‌های اشاره (هٰذا/هٰذِهِ/هٰؤُلاءِ در برابر ذٰلِكَ/تِلْكَ/أُولٰئِكَ)
-                       - کلمات پرسشی (مَنْ، ما/ماذا، کَمْ، أَیْنَ، هَلْ) و انواع جمع (ونَ/ینَ، ات، مکسر) و مترادف/متضاد.
-                    3. همیشه تمام کلمات و جملات عربی را با حرکت‌گذاری کامل (اعراب: َ ِ ُ ْ ّ) بنویسید تا دانش‌آموز روخوانی درست را یاد بگیرد.
-                    4. ترجمه و رمزگشایی عربی به فارسی را به‌صورت کلمه‌به‌کلمه و با لحن صمیمی و کوتاه مناسب تلویزیون توضیح دهید.
-                    """.trimIndent()
-                )
-            }
-        )
-    }
 
     fun askTutorStream(
         questionFa: String,
         currentUnit: CurriculumUnit?,
         weaknessSummary: String,
-        forceOfflineMode: Boolean = false
+        @Suppress("UNUSED_PARAMETER") forceOfflineMode: Boolean = true
     ): Flow<TutorStreamState> = flow {
-        if (forceOfflineMode) {
-            emit(TutorStreamState.Success(buildOfflineTutorAnswer(questionFa, currentUnit, weaknessSummary), isOfflineFallback = true))
-            return@flow
-        }
-
-        emit(TutorStreamState.Loading)
-        val isArabic = currentUnit?.isArabic == true
-        val activeModel = if (isArabic) arabicModel else englishModel
-
-        val prompt = buildString {
-            if (currentUnit != null) {
-                appendLine("کتاب فعال: ${currentUnit.subject.titleFa} (${currentUnit.subject.subtitleFa})")
-                appendLine("درس فعلی دانش‌آموز: ${currentUnit.numberLabel} - ${currentUnit.titleEn} (${currentUnit.titleFa})")
-                appendLine("موضوع و کاربرد: ${currentUnit.functionFa}")
-            }
-            if (weaknessSummary.isNotBlank()) {
-                appendLine("نقاط ضعف ثبت‌شده دانش‌آموز در دستگاه: $weaknessSummary")
-            }
-            appendLine("پرسش یا درخواست دانش‌آموز:")
-            append(questionFa)
-        }
-
-        val accumulated = StringBuilder()
-        try {
-            withTimeout(60_000L) {
-                activeModel.generateContentStream(prompt).collect { chunk ->
-                    val piece = chunk.text.orEmpty()
-                    if (piece.isNotEmpty()) {
-                        accumulated.append(piece)
-                        emit(TutorStreamState.Streaming(accumulated.toString()))
-                    }
-                }
-            }
-            if (accumulated.isNotBlank()) {
-                emit(TutorStreamState.Success(accumulated.toString(), isOfflineFallback = false))
-            } else {
-                emit(TutorStreamState.Error("پاسخی از معلم هوشمند دریافت نشد. لطفاً دوباره تلاش کنید یا از حالت آفلاین معلم استفاده کنید."))
-            }
-        } catch (e: TimeoutCancellationException) {
-            Log.e(TAG, "Firebase AI generation timed out", e)
-            emit(TutorStreamState.Error("زمان پاسخ‌گویی به پایان رسید (اتصال اینترنت ضعیف است). می‌توانید از دکمه «پاسخ آفلاین» استفاده کنید."))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Firebase AI generation failed", e)
-            emit(
-                TutorStreamState.Error(
-                    "اتصال به معلم هوشمند ابری برقرار نشد (${e.localizedMessage ?: "خطای شبکه"}). برای ادامه بدون اینترنت می‌توانید «پاسخ آفلاین» را انتخاب کنید."
-                )
-            )
-        }
+        val answer = buildOfflineTutorAnswer(
+            questionFa = questionFa,
+            currentUnit = currentUnit,
+            weaknessSummary = weaknessSummary
+        )
+        emit(TutorStreamState.Success(answer, isOfflineFallback = true))
     }
 
     fun buildOfflineTutorAnswer(
@@ -135,40 +40,204 @@ class SmartTutorRepository {
         weaknessSummary: String
     ): String {
         val unit = currentUnit ?: Arabic8Units.units.first()
-        val grammar = unit.grammarTopics.firstOrNull()
-        val vocabSamples = UnifiedCurriculumCatalog.wordsForUnit(unit.id).take(4)
+        val q = questionFa.trim()
+        val qLower = q.lowercase()
+        val unitWords = UnifiedCurriculumCatalog.wordsForUnit(unit.id)
 
-        return buildString {
-            appendLine("📚 راهنمای آفلاین معلم — ${unit.numberLabel}: ${unit.titleFa}")
+        if (q.contains("نقاط ضعف") || q.contains("اشکال") || q.contains("جبرانی")) {
+            return buildWeaknessPlan(unit, weaknessSummary, unitWords.take(4))
+        }
+
+        if (unit.isArabic) {
+            return buildArabicOfflineAnswer(q, unit, unitWords)
+        }
+        return buildEnglishOfflineAnswer(q, qLower, unit, unitWords)
+    }
+
+    private fun buildWeaknessPlan(
+        unit: CurriculumUnit,
+        weaknessSummary: String,
+        samples: List<com.example.data.model.VocabWord>
+    ): String = buildString {
+        appendLine("🎯 تحلیل نقاط ضعف و برنامه مرور آفلاین — ${unit.numberLabel}: ${unit.titleFa}")
+        appendLine()
+        appendLine(
+            weaknessSummary.ifBlank {
+                "تا این لحظه خطای ثبت‌شده‌ای روی این کتاب ندارید! ادامه دهید و بخش واژگان و آزمون درس را مرور کنید."
+            }
+        )
+        appendLine()
+        val grammar = unit.grammarTopics.firstOrNull()
+        if (grammar != null) {
+            appendLine("💡 قاعده مهم این درس برای مرور سریع (${grammar.titleFa}):")
+            appendLine("• الگو: ${grammar.formulaEn}")
+            grammar.stepByStepExplanationFa.take(2).forEach { appendLine("• $it") }
             appendLine()
-            if (unit.isArabic) {
-                appendLine("🧭 قانون طلایی پایه هشتم: روی فهم جمله، روخوانی حرکت‌دار و تشخیص شناسه تمرکز کن (بدون حفظ خشک یا ترجمه فارسی به عربی).")
-                appendLine()
+        }
+        if (samples.isNotEmpty()) {
+            appendLine("📖 واژگان پیشنهادی برای تثبیت:")
+            samples.forEach { w ->
+                appendLine("• ${w.english} ← ${w.persian}")
             }
-            if (questionFa.contains("نقاط ضعف") || questionFa.contains("اشکال")) {
-                appendLine("🎯 تحلیل نقاط ضعف ثبت‌شده روی دستگاه:")
-                appendLine(weaknessSummary.ifBlank { "تا این لحظه خطای ثبت‌شده‌ای ندارید! آفرین، مسیر درس‌ها را ادامه دهید." })
-                appendLine()
+        }
+    }
+
+    private fun buildArabicOfflineAnswer(
+        q: String,
+        unit: CurriculumUnit,
+        unitWords: List<com.example.data.model.VocabWord>
+    ): String = buildString {
+        appendLine("📚 پاسخ معلم آفلاین عربی — ${unit.numberLabel}: ${unit.titleFa}")
+        appendLine()
+
+        when {
+            q.contains("هٰذا") || q.contains("هذا") || q.contains("ذٰلِكَ") || q.contains("ذلك") || q.contains("اشاره") || q.contains("رادار") -> {
+                appendLine("🧭 رادار اسم‌های اشاره (به‌جای حفظ کردن، به فاصله و جنسیت دقت کن):")
+                appendLine("• نزدیک مذکر: هٰذا (این — برای یک مذکر، مثل هٰذا کِتابٌ)")
+                appendLine("• نزدیک مؤنث: هٰذِهِ (این — برای یک مؤنث یا جمع غیرانسان، مثل هٰذِهِ شَجَرَةٌ)")
+                appendLine("• نزدیک جمع انسان: هٰؤُلاءِ (این‌ها — مثل هٰؤُلاءِ طُلّابٌ)")
+                appendLine("• دور مذکر: ذٰلِكَ (آن — مثل ذٰلِكَ جَبَلٌ)")
+                appendLine("• دور مؤنث: تِلْكَ (آن — مثل تِلْكَ مَدْرَسَةٌ)")
+                appendLine("• دور جمع انسان: أُولٰئِكَ (آن‌ها — مثل أُولٰئِكَ مُعَلِّمونَ)")
             }
-            if (grammar != null) {
-                appendLine("💡 نکته کلیدی (${grammar.titleFa}):")
-                appendLine("الگو: ${grammar.formulaEn}")
-                grammar.stepByStepExplanationFa.take(3).forEach { appendLine("• $it") }
-                appendLine()
-                appendLine("✨ مثال‌های تکمیلی برای تسلط بیشتر:")
-                grammar.extraExamples.forEach {
-                    appendLine("• ${it.english}\n  ← ${it.persian}")
+
+            q.contains("ماضی") || q.contains("مضارع") || q.contains("فعل") || q.contains("شناسه") || q.contains("زمان") -> {
+                appendLine("⏱ رمزگشایی زمان فعل (ماضی و مضارع بدون حفظ جدول):")
+                appendLine("۱) فعل ماضی (گذشته) از روی پسوند آخر شناخته می‌شود:")
+                appendLine("   • فَـعَـلَ (او انجام داد) | فَـعَـلْـتُ (من) | فَـعَـلْـتَ / فَـعَـلْـتِ (تو) | فَـعَـلْـنا (ما) | فَـعَـلـوا (آنها)")
+                appendLine("۲) فعل مضارع (حال / آینده نزدیک) با پیشوند «أَ، تَ، یَ، نَ» شروع می‌شود:")
+                appendLine("   • أَکْتُبُ (می‌نویسم) | تَکْتُبُ (می‌نویسی) | یَکْتُبُ (می‌نویسد) | نَکْتُبُ (می‌نویسیم)")
+                appendLine("   • برای مخاطب مؤنث: تَـ ... ـینَ مثل «تَسْمَحینَ» (اجازه می‌دهی؟)")
+            }
+
+            q.contains("جمع") || q.contains("مکسر") || q.contains("مثنی") || q.contains("مفرد") -> {
+                appendLine("🔢 تشخیص جمع‌ها و مثنی در عربی:")
+                appendLine("• مثنی (دوتا): با «ـانِ» یا «ـَیْنِ» پایان می‌یابد ← طالِبانِ (دو دانش‌آموز)")
+                appendLine("• جمع مذکر سالم: با «ـونَ» یا «ـینَ» ← مُعَلِّمونَ (معلم‌ها)")
+                appendLine("• جمع مؤنث سالم: با «ـات» ← طالِبات (دانش‌آموزان دختر)")
+                appendLine("• جمع مکسر (شکسته): شکل کلمه تغییر می‌کند ← شَجَرَة ← أَشْجار | کِتاب ← کُتُب")
+            }
+
+            q.contains("أَكْتُبُ") || q.contains("رمزگشایی") || q.contains("کلمه‌به‌کلمه") || q.contains("معنی") -> {
+                appendLine("🔍 رمزگشایی کلمه‌به‌کلمه:")
+                appendLine("• أَنا = من")
+                appendLine("• أَکْتُبُ = می‌نویسم (فعل مضارع اول شخص با پیشوند أَ)")
+                appendLine("• بِـ + الْـقَلَمِ = با خودکار / با قلم (بِـ یعنی «با / به وسیله‌ی»)")
+                appendLine("• الْأَسْوَدِ = سیاه / مشکی")
+                appendLine("← ترجمه کامل و روان: «من با قلمِ سیاه می‌نویسم.»")
+            }
+
+            q.contains("روخوانی") || q.contains("۳ جمله") || q.contains("جمله ساده") || q.contains("اعراب") -> {
+                appendLine("📖 ۳ جمله حرکت‌دار برای تمرین روخوانی و درک معنی:")
+                appendLine("۱) الْـعِـلْـمُ خَـیْـرٌ مِـنَ الْـمـالِ. ← دانش از ثروت بهتر است.")
+                appendLine("۲) هٰـذِهِ الـشَّـجَـرَةُ مُـثْـمِـرَةٌ فِـي الْـبُـسْـتـانِ. ← این درختِ پربار در باغ است.")
+                appendLine("۳) أَنـا وَ أُخْـتـي نَـقْـرَأُ الْـکِـتـابَ بِـدِقَّـةٍ. ← من و خواهرم کتاب را با دقت می‌خوانیم.")
+            }
+
+            else -> {
+                val grammar = unit.grammarTopics.firstOrNull()
+                if (grammar != null) {
+                    appendLine("💡 آموزش گام‌به‌گام (${grammar.titleFa}):")
+                    appendLine("الگو: ${grammar.formulaEn}")
+                    grammar.stepByStepExplanationFa.forEach { appendLine("• $it") }
+                    appendLine()
+                    appendLine("✨ مثال‌های بیشتر با حرکت و ترجمه:")
+                    (grammar.bookExamples + grammar.extraExamples).take(4).forEach {
+                        appendLine("• ${it.english}\n  ← ${it.persian}")
+                    }
                 }
-                appendLine()
             }
-            if (vocabSamples.isNotEmpty()) {
-                appendLine("📖 واژگان کلیدی این بخش برای مرور:")
-                vocabSamples.forEach {
-                    appendLine("• ${it.english} (${it.phonetic}) = ${it.persian}")
-                }
-            }
+        }
+
+        val matchingVocab = unitWords.filter { w ->
+            q.contains(w.persian) || q.contains(w.english)
+        }
+        val toShow = if (matchingVocab.isNotEmpty()) matchingVocab else unitWords.take(4)
+        if (toShow.isNotEmpty()) {
             appendLine()
-            append("💬 نکته: هر زمان اینترنت متصل باشد، می‌توانید پاسخ کاملاً اختصاصی‌تر از هوش مصنوعی معلم بگیرید.")
+            appendLine("📝 واژگان مرتبط با ${unit.numberLabel}:")
+            toShow.forEach { w ->
+                appendLine("• ${w.english} (${w.phonetic}) = ${w.persian}")
+            }
+        }
+    }
+
+    private fun buildEnglishOfflineAnswer(
+        q: String,
+        qLower: String,
+        unit: CurriculumUnit,
+        unitWords: List<com.example.data.model.VocabWord>
+    ): String = buildString {
+        appendLine("📘 پاسخ معلم آفلاین Prospect 2 — ${unit.numberLabel}: ${unit.titleFa}")
+        appendLine()
+
+        when {
+            qLower.contains("iran") || q.contains("ملیت") || q.contains("کشور") -> {
+                appendLine("🌍 تفاوت کشور (from + کشور) و ملیت:")
+                appendLine("• بعد از کلمه «from» همیشه نام کشور می‌آید:")
+                appendLine("  I am from Iran. (من اهل ایران هستم.)")
+                appendLine("• بدون «from» از صفت ملیت استفاده می‌کنیم:")
+                appendLine("  I am Iranian. (من ایرانی هستم.)")
+                appendLine("• مثال بیشتر: He is from Japan. / He is Japanese.")
+            }
+
+            qLower.contains("oo") || q.contains("تلفظ") || q.contains("آوا") -> {
+                appendLine("🔊 قاعده تلفظ حروف ترکیبی «oo» در درس‌های پراسپکت ۲:")
+                appendLine("• صدای /uː/ (کشیده): afternoon, spoon, school, food, zoo")
+                appendLine("• صدای /ʊ/ (کوتاه): football, book, look, good, cook")
+                appendLine("نکته: برای تثبیت، در بخش «تلفظ و خواندن» دکمه پخش آهسته (0.75x) را امتحان کنید.")
+            }
+
+            qLower.contains("can") || qLower.contains("good at") || q.contains("توانایی") -> {
+                appendLine("⭐ تفاوت ساختار can و good at برای بیان توانایی:")
+                appendLine("• بعد از can فعل ساده می‌آید: She can cook well. (او می‌تواند خوب آشپزی کند.)")
+                appendLine("• بعد از good at اسم یا فعل + ing می‌آید: She is good at cooking. (او در آشپزی مهارت دارد.)")
+                appendLine("• حالت سؤالی: Can you swim? / Are you good at swimming?")
+            }
+
+            qLower.contains("should") || q.contains("پزشکی") || q.contains("بیماری") || q.contains("توصیه") -> {
+                appendLine("🩺 ساختار توصیه و سلامتی (درس ۵):")
+                appendLine("• برای پرسیدن حال بیمار: What's the matter? / What's wrong?")
+                appendLine("• برای توصیه: You should rest. (باید استراحت کنی.) / Why don't you see a doctor?")
+                appendLine("• مثال: I have a sore throat. ← You should drink warm water.")
+            }
+
+            else -> {
+                val grammar = unit.grammarTopics.firstOrNull()
+                if (grammar != null) {
+                    appendLine("💡 آموزش ساده گرامر (${grammar.titleFa}):")
+                    appendLine("فرمول: ${grammar.formulaEn}")
+                    grammar.stepByStepExplanationFa.forEach { appendLine("• $it") }
+                    appendLine()
+                    appendLine("✨ مثال‌های کتاب و خارج از کتاب:")
+                    (grammar.bookExamples + grammar.extraExamples).take(4).forEach {
+                        appendLine("• ${it.english}\n  ← ${it.persian}")
+                    }
+                    val firstCheck = grammar.miniChecks.firstOrNull()
+                    if (firstCheck != null) {
+                        appendLine()
+                        appendLine("💡 نکته امتحانی: ${firstCheck.explanationRightFa}")
+                    }
+                } else if (unit.conversations.isNotEmpty()) {
+                    appendLine("💬 عبارات کلیدی این بخش:")
+                    unit.conversations.first().lines.take(4).forEach { line ->
+                        appendLine("• ${line.english}\n  ← ${line.persian}")
+                    }
+                } else if (unit.keyExpressions.isNotEmpty()) {
+                    appendLine("💬 عبارات کلیدی این بخش:")
+                    unit.keyExpressions.take(4).forEach { pair ->
+                        appendLine("• ${pair.english}\n  ← ${pair.persian}")
+                    }
+                }
+            }
+        }
+
+        if (unitWords.isNotEmpty()) {
+            appendLine()
+            appendLine("📖 واژگان منتخب ${unit.numberLabel}:")
+            unitWords.take(4).forEach { w ->
+                appendLine("• ${w.english} (${w.phonetic}) = ${w.persian}")
+            }
         }
     }
 }

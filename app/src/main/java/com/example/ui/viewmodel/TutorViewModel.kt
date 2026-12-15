@@ -34,6 +34,8 @@ data class TutorDashboardState(
     val exerciseAttemptMap: Map<String, ExerciseAttemptEntity> = emptyMap(),
     val recentMistakes: List<MistakeLogEntity> = emptyList(),
     val overallBookPercent: Int = 0,
+    val arabicBookPercent: Int = 0,
+    val englishBookPercent: Int = 0,
     val masteredWordsCount: Int = 0,
     val totalSubjectWordsCount: Int = 0,
     val weakWords: List<VocabWord> = emptyList()
@@ -87,6 +89,15 @@ class TutorViewModel(application: Application) : AndroidViewModel(application) {
         val wordMap = words.associateBy { it.wordId }
         val exerciseMap = exercises.associateBy { it.exerciseId }
 
+        val arabicUnits = UnifiedCurriculumCatalog.unitsFor(SubjectBook.ARABIC_8)
+        val englishUnits = UnifiedCurriculumCatalog.unitsFor(SubjectBook.ENGLISH_8)
+        val arabicPercent = if (arabicUnits.isNotEmpty()) {
+            arabicUnits.sumOf { lessonMap[it.id]?.completionPercent ?: 0 } / arabicUnits.size
+        } else 0
+        val englishPercent = if (englishUnits.isNotEmpty()) {
+            englishUnits.sumOf { lessonMap[it.id]?.completionPercent ?: 0 } / englishUnits.size
+        } else 0
+
         val totalUnits = subjectUnits.size
         val sumPercent = subjectUnits.sumOf { unit ->
             lessonMap[unit.id]?.completionPercent ?: 0
@@ -111,6 +122,8 @@ class TutorViewModel(application: Application) : AndroidViewModel(application) {
             exerciseAttemptMap = exerciseMap,
             recentMistakes = filteredMistakes,
             overallBookPercent = overallPercent,
+            arabicBookPercent = arabicPercent,
+            englishBookPercent = englishPercent,
             masteredWordsCount = masteredCount,
             totalSubjectWordsCount = subjectWords.size,
             weakWords = weakWordObjects
@@ -275,7 +288,7 @@ class TutorViewModel(application: Application) : AndroidViewModel(application) {
     fun askTutor(
         questionFa: String,
         unit: CurriculumUnit?,
-        forceOffline: Boolean = false
+        forceOffline: Boolean = true
     ) {
         val trimmed = questionFa.trim()
         if (trimmed.isEmpty()) return

@@ -395,19 +395,23 @@ async function startServer() {
       });
     }
 
-    const { question, lessonTitle, contextSummary } = req.body ?? {};
+    const { question, subject, lessonTitle, contextSummary } = req.body ?? {};
     if (!question || typeof question !== 'string') {
       return res.status(400).json({ error: 'پرسش معتبر ارسال نشده است.' });
     }
 
+    const isArabicBook = subject === 'arabic8';
+    const systemInstruction = isArabicBook
+      ? 'You are a warm, encouraging Iranian 8th-grade Arabic teacher specializing in the official textbook "عربی، زبان قرآن (۲) — پایه هشتم". Answer in clear, simple Persian (Farsi) with accurately vocalized Arabic examples and Persian translations. Keep explanations concise, step-by-step, and suitable for mobile and Android TV learners.'
+      : 'You are a warm, encouraging Iranian 8th-grade English teacher specializing in the official textbook "Prospect 2 (English for Schools - Grade 8)". Answer in clear, simple Persian (Farsi) with clear English examples. Keep explanations concise, step-by-step, and suitable for a 13-14 year old student watching on Android TV. Include a short check-your-understanding tip at the end.';
+
     try {
       const response = await ai.models.generateContent({
         model: 'gemini-4-hydrogen',
-        contents: `Lesson Context: ${lessonTitle || 'Prospect 2 Grade 8'}\nDetails: ${contextSummary || ''}\n\nStudent Question: ${question}`,
+        contents: `Book: ${isArabicBook ? 'Arabic Grade 8' : 'Prospect 2 English Grade 8'}\nLesson Context: ${lessonTitle || (isArabicBook ? 'Arabic 8' : 'Prospect 2 Grade 8')}\nDetails: ${contextSummary || ''}\n\nStudent Question: ${question}`,
         config: {
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          systemInstruction:
-            'You are a warm, encouraging Iranian 8th-grade English teacher specializing in the official textbook "Prospect 2 (English for Schools - Grade 8)". Answer in clear, simple Persian (Farsi) with clear English examples. Keep explanations concise, step-by-step, and suitable for a 13-14 year old student watching on Android TV. Include a short check-your-understanding tip at the end.',
+          systemInstruction,
         },
       });
 

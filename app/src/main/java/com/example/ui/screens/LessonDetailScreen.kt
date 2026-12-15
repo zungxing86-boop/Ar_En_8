@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -82,7 +83,7 @@ fun LessonDetailScreen(
             .padding(horizontal = if (isWideScreen) 28.dp else 14.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Header Row
+        // Header Row (wraps cleanly on compact phones + exposes speed controls everywhere)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -90,7 +91,7 @@ fun LessonDetailScreen(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 TvSecondaryButton(
@@ -103,17 +104,17 @@ fun LessonDetailScreen(
                     },
                     modifier = Modifier.testTag("lesson_back_button")
                 )
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "${unit.numberLabel} • ${unit.titleFa} (${unit.pageRange})",
-                        style = MaterialTheme.typography.titleLarge,
+                        style = if (isWideScreen) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
                         color = TextPrimaryLight
                     )
                     TargetLanguageText(
                         text = "${unit.titleEn} — ${unit.functionEn}",
                         isArabic = unit.isArabic,
                         color = unit.accentColor,
-                        fontSizeSp = if (unit.isArabic) 17 else 15
+                        fontSizeSp = if (unit.isArabic) 16 else 14
                     )
                 }
             }
@@ -126,6 +127,15 @@ fun LessonDetailScreen(
                     onStop = onStopSpeech
                 )
             }
+        }
+
+        if (!isWideScreen) {
+            SpeechSpeedControls(
+                speechRate = playbackState.speechRate,
+                isPlaying = playbackState.isPlaying,
+                onSetRate = onSetSpeechRate,
+                onStop = onStopSpeech
+            )
         }
 
         // Stage Tabs (D-pad focusable)
@@ -206,6 +216,7 @@ fun LessonDetailScreen(
                 )
                 2 -> GrammarStage(
                     unit = unit,
+                    isWideScreen = isWideScreen,
                     playbackState = playbackState,
                     onPlayExample = { text, tag -> onPlayText(text, tag, -1) },
                     onRecordMistake = onRecordGrammarMistake,
@@ -242,6 +253,7 @@ fun LessonDetailScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SpeechSpeedControls(
     speechRate: Float,
@@ -249,9 +261,9 @@ private fun SpeechSpeedControls(
     onSetRate: (Float) -> Unit,
     onStop: () -> Unit
 ) {
-    Row(
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         val speeds = listOf(0.75f to "آهسته", 0.95f to "عادی", 1.2f to "سریع")
         speeds.forEach { (rate, title) ->
@@ -273,6 +285,7 @@ private fun SpeechSpeedControls(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ConversationStage(
     unit: CurriculumUnit,
@@ -297,10 +310,10 @@ private fun ConversationStage(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = "عبارات کلیدی ${unit.numberLabel}",
@@ -360,12 +373,12 @@ private fun ConversationStage(
                         modifier = Modifier.padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column {
                                 Text(
                                     text = "${conv.titleFa} (صفحه ${conv.bookPage})",
                                     style = MaterialTheme.typography.titleLarge,
@@ -377,17 +390,15 @@ private fun ConversationStage(
                                     color = TextTertiarySubtle
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TvActionButton(
-                                    text = if (playbackState.isPlaying) "توقف" else "پخش کامل با هایلایت",
-                                    icon = if (playbackState.isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
-                                    containerColor = if (playbackState.isPlaying) CoralError else unit.accentColor,
-                                    onClick = {
-                                        if (playbackState.isPlaying) onStop() else onPlayAll(conv.lines)
-                                    },
-                                    modifier = Modifier.testTag("play_all_${conv.id}")
-                                )
-                            }
+                            TvActionButton(
+                                text = if (playbackState.isPlaying) "توقف" else "پخش کامل با هایلایت",
+                                icon = if (playbackState.isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                containerColor = if (playbackState.isPlaying) CoralError else unit.accentColor,
+                                onClick = {
+                                    if (playbackState.isPlaying) onStop() else onPlayAll(conv.lines)
+                                },
+                                modifier = Modifier.testTag("play_all_${conv.id}")
+                            )
                         }
 
                         if (!playbackState.ttsUnavailableMessage.isNullOrBlank()) {
@@ -646,9 +657,11 @@ private fun VocabularyAndPhonicsStage(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GrammarStage(
     unit: CurriculumUnit,
+    isWideScreen: Boolean,
     playbackState: PlaybackState,
     onPlayExample: (String, String) -> Unit,
     onRecordMistake: (topicTitle: String, userAns: String, correct: String) -> Unit,
@@ -794,34 +807,69 @@ private fun GrammarStage(
                                 Text(text = check.questionFa, style = MaterialTheme.typography.bodyLarge, color = TextPrimaryLight)
                                 TargetLanguageText(text = check.promptEn, isArabic = unit.isArabic)
 
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    check.options.forEachIndexed { idx, opt ->
-                                        val isPicked = chosen == idx
-                                        val isCorrect = idx == check.correctIndex
-                                        val btnColor = when {
-                                            chosen == null -> DeepSlateSurface
-                                            isPicked && isCorrect -> EmeraldMintContainer
-                                            isPicked && !isCorrect -> CoralErrorContainer
-                                            else -> DeepSlateSurface
-                                        }
-                                        TvFocusableCard(
-                                            onClick = {
-                                                selectedOptions[check.id] = idx
-                                                if (idx != check.correctIndex) {
-                                                    onRecordMistake(topic.titleFa, opt, check.options[check.correctIndex])
-                                                }
-                                            },
-                                            accentColor = if (isPicked && isCorrect) EmeraldMintTertiary else unit.accentColor,
-                                            containerColor = btnColor,
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(12.dp),
-                                                contentAlignment = Alignment.Center
+                                if (isWideScreen) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        check.options.forEachIndexed { idx, opt ->
+                                            val isPicked = chosen == idx
+                                            val isCorrect = idx == check.correctIndex
+                                            val btnColor = when {
+                                                chosen == null -> DeepSlateSurface
+                                                isPicked && isCorrect -> EmeraldMintContainer
+                                                isPicked && !isCorrect -> CoralErrorContainer
+                                                else -> DeepSlateSurface
+                                            }
+                                            TvFocusableCard(
+                                                onClick = {
+                                                    selectedOptions[check.id] = idx
+                                                    if (idx != check.correctIndex) {
+                                                        onRecordMistake(topic.titleFa, opt, check.options[check.correctIndex])
+                                                    }
+                                                },
+                                                accentColor = if (isPicked && isCorrect) EmeraldMintTertiary else unit.accentColor,
+                                                containerColor = btnColor,
+                                                modifier = Modifier.weight(1f)
                                             ) {
-                                                TargetLanguageText(text = opt, isArabic = unit.isArabic, fontSizeSp = 16)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(12.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    TargetLanguageText(text = opt, isArabic = unit.isArabic, fontSizeSp = 16)
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        check.options.forEachIndexed { idx, opt ->
+                                            val isPicked = chosen == idx
+                                            val isCorrect = idx == check.correctIndex
+                                            val btnColor = when {
+                                                chosen == null -> DeepSlateSurface
+                                                isPicked && isCorrect -> EmeraldMintContainer
+                                                isPicked && !isCorrect -> CoralErrorContainer
+                                                else -> DeepSlateSurface
+                                            }
+                                            TvFocusableCard(
+                                                onClick = {
+                                                    selectedOptions[check.id] = idx
+                                                    if (idx != check.correctIndex) {
+                                                        onRecordMistake(topic.titleFa, opt, check.options[check.correctIndex])
+                                                    }
+                                                },
+                                                accentColor = if (isPicked && isCorrect) EmeraldMintTertiary else unit.accentColor,
+                                                containerColor = btnColor,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(12.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    TargetLanguageText(text = opt, isArabic = unit.isArabic, fontSizeSp = 16)
+                                                }
                                             }
                                         }
                                     }
@@ -845,7 +893,10 @@ private fun GrammarStage(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         TvSecondaryButton(
                             text = "سؤال و مثال بیشتر از معلم هوشمند",
                             icon = Icons.Default.Psychology,
@@ -871,6 +922,7 @@ private fun GrammarStage(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExercisesStage(
     unit: CurriculumUnit,
@@ -910,10 +962,10 @@ private fun ExercisesStage(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = "${ex.titleFa} (صفحه ${ex.bookPage})",
@@ -1024,8 +1076,9 @@ private fun ExercisesStage(
                     }
 
                     // Hint / Retry / Ask Tutor Buttons
-                    Row(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         if (hintsShown <= ex.stepHintsFa.size) {
@@ -1069,6 +1122,7 @@ private fun ExercisesStage(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuizStage(
     unit: CurriculumUnit,
@@ -1122,7 +1176,10 @@ private fun QuizStage(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     TvSecondaryButton(
                         text = "آزمون مجدد",
                         icon = Icons.Default.Refresh,
@@ -1148,7 +1205,7 @@ private fun QuizStage(
                     if (nextId != null) {
                         TvActionButton(
                             text = "رفتن به درس بعدی",
-                            icon = Icons.Default.ArrowForward,
+                            icon = Icons.AutoMirrored.Filled.ArrowForward,
                             containerColor = EmeraldMintTertiary,
                             onClick = { onOpenNextUnit(nextId) }
                         )

@@ -28,6 +28,7 @@ private enum class DictionaryMode {
     QUIZ
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DictionaryScreen(
     dashboardState: TutorDashboardState,
@@ -210,9 +211,9 @@ fun DictionaryScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             TargetLanguageText(
                                                 text = word.english,
@@ -270,6 +271,7 @@ fun DictionaryScreen(
                 SmartFlashcardDeck(
                     words = queue,
                     isArabicBook = isArabicBook,
+                    isWideScreen = isWideScreen,
                     onPlayWord = { txt -> onPlayWord(txt, isArabicBook) },
                     onMarkKnown = { w -> onRecordWordReview(w, true) },
                     onMarkForgotten = { w -> onRecordWordReview(w, false) }
@@ -292,10 +294,12 @@ fun DictionaryScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SmartFlashcardDeck(
     words: List<VocabWord>,
     isArabicBook: Boolean,
+    isWideScreen: Boolean,
     onPlayWord: (String) -> Unit,
     onMarkKnown: (VocabWord) -> Unit,
     onMarkForgotten: (VocabWord) -> Unit
@@ -309,10 +313,10 @@ private fun SmartFlashcardDeck(
     val word = words[index % words.size]
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
                 text = "کارت ${(index % words.size) + 1} از ${words.size} (اولویت هوشمند با لغات نیازمند مرور)",
@@ -337,7 +341,7 @@ private fun SmartFlashcardDeck(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                modifier = Modifier.fillMaxWidth().padding(if (isWideScreen) 24.dp else 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -377,15 +381,15 @@ private fun SmartFlashcardDeck(
             }
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!revealed) {
-                TvActionButton(
-                    text = "نمایش معنی و مثال",
-                    icon = Icons.Default.Visibility,
-                    onClick = { revealed = true },
-                    modifier = Modifier.weight(1f).testTag("flashcard_reveal")
-                )
-            } else {
+        if (!revealed) {
+            TvActionButton(
+                text = "نمایش معنی و مثال",
+                icon = Icons.Default.Visibility,
+                onClick = { revealed = true },
+                modifier = Modifier.fillMaxWidth().testTag("flashcard_reveal")
+            )
+        } else if (isWideScreen) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvActionButton(
                     text = "فراموش کرده بودم (تکرار شود)",
                     icon = Icons.Default.Replay,
@@ -407,10 +411,34 @@ private fun SmartFlashcardDeck(
                     modifier = Modifier.weight(1f).testTag("flashcard_known")
                 )
             }
+        } else {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                TvActionButton(
+                    text = "کاملاً بلدم ✓",
+                    icon = Icons.Default.Check,
+                    containerColor = EmeraldMintTertiary,
+                    onClick = {
+                        onMarkKnown(word)
+                        index++
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("flashcard_known")
+                )
+                TvActionButton(
+                    text = "فراموش کرده بودم (تکرار شود)",
+                    icon = Icons.Default.Replay,
+                    containerColor = CoralError,
+                    onClick = {
+                        onMarkForgotten(word)
+                        index++
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("flashcard_forgot")
+                )
+            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VocabQuizDeck(
     pool: List<VocabWord>,
@@ -438,11 +466,11 @@ private fun VocabQuizDeck(
         shape = RoundedCornerShape(22.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = when {
@@ -514,16 +542,15 @@ private fun VocabQuizDeck(
             }
 
             if (selectedId != null) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
                         text = if (selectedId == targetWord.id) "✅ عالی بود! امتیاز و تسلط افزایش یافت." else "❌ پاسخ درست: ${targetWord.english} = ${targetWord.persian}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimaryLight,
-                        modifier = Modifier.weight(1f)
+                        color = TextPrimaryLight
                     )
                     TvActionButton(
                         text = "کلمه بعدی",

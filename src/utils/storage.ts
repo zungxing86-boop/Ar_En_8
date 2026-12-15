@@ -1,4 +1,4 @@
-import { LessonStage, StudentProgress, VocabSRSState } from '../types/curriculum';
+import { LessonStage, StudentProgress, VocabItem, VocabSRSState } from '../types/curriculum';
 import { PROSPECT2_VOCAB } from '../data/vocabData';
 
 const STORAGE_KEY = 'prospect2_android_tv_progress_v1';
@@ -13,6 +13,7 @@ export function getDefaultProgress(): StudentProgress {
     streakDays: 1,
     lastStudyDate: todayKey(),
     lastLessonId: 1,
+    lastArabicLessonId: 201,
     lastStage: 'conversation',
     completedStages: {},
     lessonQuizScores: {},
@@ -93,21 +94,30 @@ export function updateVocabSRS(
   };
 }
 
-export function getDueVocabIds(vocabSRS: Record<string, VocabSRSState>): string[] {
+export function getDueVocabIds(
+  vocabSRS: Record<string, VocabSRSState>,
+  vocabList: VocabItem[] = PROSPECT2_VOCAB
+): string[] {
   const now = Date.now();
-  return PROSPECT2_VOCAB.filter((item) => {
-    const state = vocabSRS[item.id];
-    if (!state) return true;
-    return state.box < 5 && state.nextReviewAt <= now;
-  }).map((i) => i.id);
+  return vocabList
+    .filter((item) => {
+      const state = vocabSRS[item.id];
+      if (!state) return true;
+      return state.box < 5 && state.nextReviewAt <= now;
+    })
+    .map((i) => i.id);
 }
 
-export function getWeakVocabIds(vocabSRS: Record<string, VocabSRSState>): string[] {
-  return PROSPECT2_VOCAB.filter((item) => {
-    const state = vocabSRS[item.id];
-    if (!state) return false;
-    return state.wrongCount > 0 && state.box <= 2;
-  })
+export function getWeakVocabIds(
+  vocabSRS: Record<string, VocabSRSState>,
+  vocabList: VocabItem[] = PROSPECT2_VOCAB
+): string[] {
+  return vocabList
+    .filter((item) => {
+      const state = vocabSRS[item.id];
+      if (!state) return false;
+      return state.wrongCount > 0 && state.box <= 2;
+    })
     .sort((a, b) => (vocabSRS[b.id]?.wrongCount ?? 0) - (vocabSRS[a.id]?.wrongCount ?? 0))
     .map((i) => i.id);
 }
@@ -119,14 +129,18 @@ export function markStageCompleted(
 ): StudentProgress {
   const key = String(lessonId);
   const existing = progress.completedStages[key] ?? [];
+  const isArabic = lessonId >= 200;
+  const locPatch = isArabic
+    ? { lastArabicLessonId: lessonId, lastStage: stage }
+    : { lastLessonId: lessonId, lastStage: stage };
+
   if (existing.includes(stage)) {
-    return { ...progress, lastLessonId: lessonId, lastStage: stage };
+    return { ...progress, ...locPatch };
   }
   return {
     ...progress,
     xp: progress.xp + 25,
-    lastLessonId: lessonId,
-    lastStage: stage,
+    ...locPatch,
     completedStages: {
       ...progress.completedStages,
       [key]: [...existing, stage],

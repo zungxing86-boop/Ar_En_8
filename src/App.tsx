@@ -4,8 +4,8 @@
  */
 
 import { useEffect, useState } from 'react';
-import { AppView, LessonStage, QuizQuestion, StudentProgress } from './types/curriculum';
-import { getLessonById } from './data/prospect2';
+import { AppView, LessonStage, QuizQuestion, StudentProgress, SubjectBook } from './types/curriculum';
+import { getLessonByIdAcrossBooks } from './data/booksCatalog';
 import {
   getDefaultProgress,
   loadProgress,
@@ -14,7 +14,7 @@ import {
   updateVocabSRS,
 } from './utils/storage';
 import { useTVNavigation } from './hooks/useTVNavigation';
-import { useOnlineStatus } from './hooks/usePWAInstall';
+import { BookSelectorHub } from './components/BookSelectorHub';
 import { LessonSidebar } from './components/LessonSidebar';
 import { TopBar } from './components/TopBar';
 import { HomeHub } from './components/HomeHub';
@@ -27,20 +27,22 @@ import { SmartTutorDrawer } from './components/SmartTutorDrawer';
 
 export default function App() {
   const [progress, setProgress] = useState<StudentProgress>(() => loadProgress());
+  const [selectedBook, setSelectedBook] = useState<SubjectBook | null>(null);
   const [view, setView] = useState<AppView>('home');
+  const [menuOpen, setMenuOpen] = useState(false);
   const [activeLessonId, setActiveLessonId] = useState<number>(() => progress.lastLessonId || 1);
   const [activeStage, setActiveStage] = useState<LessonStage>(() => progress.lastStage || 'conversation');
   const [speechError, setSpeechError] = useState(false);
+
   useEffect(() => {
     const handler = () => setSpeechError(true);
     window.addEventListener('speech-error', handler);
     return () => window.removeEventListener('speech-error', handler);
   }, []);
+
   const [tutorOpen, setTutorOpen] = useState(false);
   const [tutorPrefill, setTutorPrefill] = useState<string | undefined>(undefined);
-  const isOnline = useOnlineStatus();
 
-  // Sync dark mode class on <html>
   useEffect(() => {
     const root = document.documentElement;
     if (progress.darkMode) {
@@ -50,7 +52,6 @@ export default function App() {
     }
   }, [progress.darkMode]);
 
-  // Persist progress offline on every update
   useEffect(() => {
     saveProgress(progress);
   }, [progress]);
@@ -59,18 +60,35 @@ export default function App() {
   useTVNavigation(() => {
     if (tutorOpen) {
       setTutorOpen(false);
-    } else if (view !== 'home') {
+    } else if (menuOpen) {
+      setMenuOpen(false);
+    } else if (selectedBook !== null && view !== 'home') {
       setView('home');
+    } else if (selectedBook !== null) {
+      setSelectedBook(null);
     }
   });
 
+  const enterBook = (book: SubjectBook) => {
+    const nextLessonId =
+      book === 'arabic8' ? (progress.lastArabicLessonId ?? 201) : (progress.lastLessonId || 1);
+    setSelectedBook(book);
+    setActiveLessonId(nextLessonId);
+    setView('home');
+    setMenuOpen(false);
+  };
+
   const handleOpenLesson = (lessonId: number, stage: LessonStage = 'conversation') => {
+    const targetLesson = getLessonByIdAcrossBooks(lessonId);
+    const bookForLesson: SubjectBook = targetLesson.subject ?? 'english8';
+    setSelectedBook(bookForLesson);
     setActiveLessonId(lessonId);
     setActiveStage(stage);
     setView('lesson');
     setProgress((prev) => ({
       ...prev,
-      lastLessonId: lessonId,
+      lastLessonId: bookForLesson === 'english8' ? lessonId : prev.lastLessonId,
+      lastArabicLessonId: bookForLesson === 'arabic8' ? lessonId : prev.lastArabicLessonId,
       lastStage: stage,
     }));
   };
@@ -139,110 +157,146 @@ export default function App() {
     });
   };
 
-  const activeLesson = getLessonById(activeLessonId);
+  const activeLesson = getLessonByIdAcrossBooks(activeLessonId);
 
   return (
     <div className="tv-frame bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors">
       <div className="tv-scroll">
-      {speechError && (
-        <div role="alert" className="p-4 bg-amber-100 text-slate-900">
-          پخش صدا ممکن نشد. صدای تلویزیون را بررسی کنید و دوباره تلاش کنید.
-          <button data-tv-focusable="true" onClick={() => setSpeechError(false)}>بستن</button>
-        </div>
-      )}
-      <TopBar
-        currentView={view}
-        onNavigate={(v) => setView(v)}
-        onOpenTutor={() => {
-          setTutorPrefill(undefined);
-          setTutorOpen(true);
-        }}
-      />
-
-      <div className={(view === 'home' || view === 'lesson') ? 'learning-layout' : ''}>
-        {(view === 'home' || view === 'lesson') && (
-          <LessonSidebar progress={progress} activeId={view === 'lesson' ? activeLessonId : undefined}
-            onOpen={id => handleOpenLesson(id)} />
-        )}
-      <main className="pb-12 learning-main">
-        {view === 'home' && (
-          <HomeHub
-            progress={progress}
-            onOpenLesson={handleOpenLesson}
-            onNavigate={(v) => setView(v)}
-            onToggleDark={() =>
-              setProgress((prev) => ({ ...prev, darkMode: !prev.darkMode }))
-            }
-            onToggleSpeechRate={() =>
-              setProgress((prev) => ({
-                ...prev,
-                speechRate: prev.speechRate < 0.85 ? 0.95 : 0.75,
-              }))
-            }
-          />
+        {speechError && (
+          <div role="alert" className="p-4 bg-amber-100 text-slate-900 flex items-center justify-between gap-3">
+            <span>پخش صدا ممکن نشد. صدای تلویزیون یا دستگاه را بررسی کنید و دوباره تلاش کنید.</span>
+            <button
+              type="button"
+              data-tv-focusable="true"
+              onClick={() => setSpeechError(false)}
+              className="rounded-lg bg-slate-900 text-white px-3 py-1 text-xs font-bold cursor-pointer"
+            >
+              بستن
+            </button>
+          </div>
         )}
 
-        {view === 'lesson' && (
-          <LessonWorkspace
-            lesson={activeLesson}
-            initialStage={activeStage}
-            progress={progress}
-            onStageChange={(s) => {
-              setActiveStage(s);
-              setProgress((prev) => ({ ...prev, lastStage: s }));
-            }}
-            onCompleteStage={handleCompleteStage}
-            onRecordVocabAttempt={handleRecordVocabAttempt}
-            onRecordQuizAnswer={handleRecordQuizAnswer}
-            onSaveLessonExam={handleSaveLessonExam}
-            onMarkExerciseSolved={handleMarkExerciseSolved}
-            onBackHome={() => setView('home')}
-            onAskTutor={(prompt) => {
-              setTutorPrefill(prompt);
-              setTutorOpen(true);
-            }}
-          />
+        {selectedBook === null ? (
+          <main className="pb-12">
+            <BookSelectorHub
+              progress={progress}
+              onSelectBook={enterBook}
+              onToggleDark={() =>
+                setProgress((prev) => ({ ...prev, darkMode: !prev.darkMode }))
+              }
+            />
+          </main>
+        ) : (
+          <>
+            <TopBar
+              activeBook={selectedBook}
+              currentView={view}
+              onOpenMenu={() => setMenuOpen(true)}
+              onOpenBookSelector={() => {
+                setMenuOpen(false);
+                setSelectedBook(null);
+              }}
+              onQuickSwitchBook={enterBook}
+              onNavigate={(v) => setView(v)}
+              onOpenTutor={() => {
+                setTutorPrefill(undefined);
+                setTutorOpen(true);
+              }}
+            />
+
+            <LessonSidebar
+              isOpen={menuOpen}
+              activeBook={selectedBook}
+              currentView={view}
+              progress={progress}
+              activeId={view === 'lesson' ? activeLessonId : undefined}
+              onClose={() => setMenuOpen(false)}
+              onQuickSwitchBook={enterBook}
+              onOpenBookSelector={() => setSelectedBook(null)}
+              onNavigate={(v) => setView(v)}
+              onOpenLesson={(id) => handleOpenLesson(id)}
+            />
+
+            <main className="pb-12">
+              {view === 'home' && (
+                <HomeHub
+                  activeBook={selectedBook}
+                  progress={progress}
+                  onOpenLesson={handleOpenLesson}
+                  onOpenBookSelector={() => setSelectedBook(null)}
+                  onNavigate={(v) => setView(v)}
+                  onToggleDark={() =>
+                    setProgress((prev) => ({ ...prev, darkMode: !prev.darkMode }))
+                  }
+                  onToggleSpeechRate={() =>
+                    setProgress((prev) => ({
+                      ...prev,
+                      speechRate: prev.speechRate < 0.85 ? 0.95 : 0.75,
+                    }))
+                  }
+                />
+              )}
+
+              {view === 'lesson' && (
+                <LessonWorkspace
+                  lesson={activeLesson}
+                  initialStage={activeStage}
+                  progress={progress}
+                  onStageChange={(s) => {
+                    setActiveStage(s);
+                    setProgress((prev) => ({ ...prev, lastStage: s }));
+                  }}
+                  onCompleteStage={handleCompleteStage}
+                  onRecordVocabAttempt={handleRecordVocabAttempt}
+                  onRecordQuizAnswer={handleRecordQuizAnswer}
+                  onSaveLessonExam={handleSaveLessonExam}
+                  onMarkExerciseSolved={handleMarkExerciseSolved}
+                  onBackHome={() => setView('home')}
+                  onAskTutor={(prompt) => {
+                    setTutorPrefill(prompt);
+                    setTutorOpen(true);
+                  }}
+                />
+              )}
+
+              {view === 'vocabulary' && (
+                <VocabularyLab
+                  activeBook={selectedBook}
+                  progress={progress}
+                  onRecordAttempt={handleRecordVocabAttempt}
+                />
+              )}
+
+              {view === 'grammar' && (
+                <GrammarAcademy
+                  activeBook={selectedBook}
+                  progress={progress}
+                  onRecordQuizAnswer={handleRecordQuizAnswer}
+                />
+              )}
+
+              {view === 'review' && (
+                <SmartReviewAnalytics
+                  activeBook={selectedBook}
+                  progress={progress}
+                  onOpenLesson={handleOpenLesson}
+                  onGoToVocabReview={() => setView('vocabulary')}
+                  onResetProgress={() => setProgress(getDefaultProgress())}
+                />
+              )}
+
+              {view === 'blueprint' && <TechnicalBlueprintView />}
+            </main>
+
+            <SmartTutorDrawer
+              isOpen={tutorOpen}
+              activeBook={selectedBook}
+              lessonId={activeLessonId}
+              prefillPrompt={tutorPrefill}
+              onClose={() => setTutorOpen(false)}
+            />
+          </>
         )}
-
-        {view === 'vocabulary' && (
-          <VocabularyLab
-            progress={progress}
-            onRecordAttempt={handleRecordVocabAttempt}
-          />
-        )}
-
-        {view === 'grammar' && (
-          <GrammarAcademy
-            progress={progress}
-            onRecordQuizAnswer={handleRecordQuizAnswer}
-          />
-        )}
-
-        {view === 'review' && (
-          <SmartReviewAnalytics
-            progress={progress}
-            onOpenLesson={handleOpenLesson}
-            onGoToVocabReview={() => setView('vocabulary')}
-            onResetProgress={() => setProgress(getDefaultProgress())}
-          />
-        )}
-
-        {view === 'blueprint' && <TechnicalBlueprintView />}
-      </main>
-      </div>
-
-      <SmartTutorDrawer
-        isOpen={tutorOpen}
-        lessonId={activeLessonId}
-        prefillPrompt={tutorPrefill}
-        onClose={() => setTutorOpen(false)}
-      />
-
-      {!isOnline && (
-        <div className="fixed bottom-4 left-4 z-40 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-lg">
-          حالت آفلاین فعال است — تمام درس‌ها و پیشرفت شما روی دستگاه ذخیره می‌شود
-        </div>
-      )}
       </div>
     </div>
   );
