@@ -1,0 +1,8 @@
+{
+  "name": "کتابهای درس عربی و زبان دبیرستان ",
+  "description": "کل کتابهای عربی و زبان انگلیسی دبیرستان",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
